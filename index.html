@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Homologation</title>
+<meta name="claude:search" content="Homologation, a 3D car-building, racing and drifting game. You spend a budget on a body, a V3 to V16 engine, turbos, gearbox, brakes, seats and tires, open the hood and doors, then see the machinery run inside a see-through car. The garage is a full workshop, and cars gather dust and mud that you can wash off. Race 25 tracks in five championships for money, drive from the driver's seat with hands that steer and work the shifter you fitted, gear by gear, a dusty or rainy windscreen and a head that leans into corners, take on timed challenges, slide rally-style cars around gravel, ice and mountain roads for medals, and take hands-on driving lessons. Includes a Test Lab where every part is free and builds can be compared on a fixed circuit. Similar to a garage tuner, rally game or driving simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f2225">
+<link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="gl" aria-label="3D view. Drag to look around."></canvas>
+<div id="veil"></div>
+<div id="tags"></div>
+<div id="ui"></div>
+<div id="modal"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="boot"><div class="wm" id="bootB" style="--p:6%">Homologation</div><p id="bootP" role="status">Opening the garage</p></div>
+<noscript>This game needs JavaScript and WebGL.</noscript>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script>
+// Show a plain message if the 3D library or a module cannot load.
+addEventListener('error',e=>{const p=document.getElementById('bootP');if(p&&document.getElementById('boot')&&!window.booted)p.textContent='Something did not load. Check your connection and reload the page. '+(e.message||'')},true);
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
