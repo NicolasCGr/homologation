@@ -25,6 +25,9 @@ outgoingLight=outgoingLight*(1.-F*kM)+min(a,vec3(24.))*F*kM*(1.05-.55*rg);}
     const k=this.key=new THREE.DirectionalLight('#fff7ea',.9);k.position.set(1.4,6.5,1.8);k.castShadow=true;k.shadow.mapSize.set(2048,2048);Object.assign(k.shadow.camera,{left:-3.4,right:3.4,top:3.4,bottom:-3.4,near:1,far:10});k.shadow.bias=-.0005;k.shadow.normalBias=.012;k.shadow.radius=7;G.add(k,k.target);
     return this }
   size(w,h){ const q=this.g.quality(),k=q>1?.75:.5;const W=Math.max(64,Math.round(w*k)),H=Math.max(64,Math.round(h*k));if(this.rt&&this.rt.width===W&&this.rt.height===H)return;this.rt?.dispose();this.rt=new THREE.WebGLRenderTarget(W,H,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,samples:q>1?2:0});if(this.U){this.U.tM.value=this.rt.texture;this.U.px.value.set(1/W,1/H)} }
+  // while you are out on a track the workshop leaves the graphics card. It comes back by itself with the next picture of it
+  rest(){ this.rt?.dispose();this.rt=null;if(this.U)this.U.tM.value=null;const k=this.key;if(k?.shadow.map){k.shadow.map.dispose();k.shadow.map=null}this.room?.material.map?.dispose();this.group.traverse(o=>{const m=o.material;if(m)for(const n of['map','lightMap','roughnessMap'])m[n]?.dispose()});this.U?.tDec.value?.dispose() }
+  async relight(){ const r=this.g.renderer,hd=await loadHDR(r,'garage-env');this.env=envFrom(r,hd).texture;hd.dispose();this.rest() }
   // draw the room and car as seen from under the floor
   shadow(k){const l=this.key;if(!l)return;l.castShadow=k>0;const m=k>2?4096:k>1?2048:1024;if(l.shadow.mapSize.x!==m){l.shadow.mapSize.set(m,m);l.shadow.map?.dispose();l.shadow.map=null}}
   mirror(scene,cam){ if(!this.U||!this.on){if(this.U)this.U.kM.value=0;return}const r=this.g.renderer;r.getDrawingBufferSize(this.buf);this.size(this.buf.x,this.buf.y);this.U.kM.value=1;const c=this.cam;

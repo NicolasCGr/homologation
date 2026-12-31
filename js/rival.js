@@ -9,7 +9,7 @@ import {locate} from './track.js';
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},wrapA=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a},TAU=2*Math.PI;
 const rng=s=>()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
 // how fast a driver goes, from 0 to 1: share of the grip used in bends, how hard they brake
-export const HAND={bend:[.80,1.00],brake:[.52,1.12],side:2.35,edge:1.15,think:1/30,la:.40,lb:.0035,ge:1,gy:.4,blur:12};
+export const HAND={bend:[.80,1.00],brake:[.52,.98],side:2.35,edge:1.15,think:1/30,la:.40,lb:.0035,ge:1,gy:.4,blur:12};
 export class Driver{
   // skill: 0 to 1. seed: fixes the habits, so the same name always drives the same way
   constructor(T,spec,o={}){ const R=this.R=rng(((o.seed|0)+3)*7919+17);for(let i=0;i<5;i++)R();this.T=T;this.car=new Vehicle(spec,T,{tcs:1,abs:1,esc:1,auto:1,ground:o.ground});const s=this.s=this.car.s;this.skill=o.skill??.6;this.boost=0;
@@ -89,18 +89,20 @@ export class Driver{
 export function touch(a,b,o={}){ const dx=b.x-a.x,dz=b.z-a.z;if(dx*dx+dz*dz>26)return 0;const sa=Math.sin(a.psi),ca=Math.cos(a.psi),sb=Math.sin(b.psi),cb=Math.cos(b.psi);let h=null;for(const p of [1.25,-1.25])for(const q of [1.25,-1.25]){const x=dx+sb*q-sa*p,z=dz+cb*q-ca*p,l=Math.hypot(x,z);if(l<1.92&&(!h||l<h.l))h={l,x:x/(l||1),z:z/(l||1),p,q}}
   if(!h)return 0;const pen=1.92-h.l,ka=o.ka??.5,kb=1-ka;a.x-=h.x*pen*ka;a.z-=h.z*pen*ka;b.x+=h.x*pen*kb;b.z+=h.z*pen*kb;
   let ax=sa*a.u+ca*a.v,az=ca*a.u-sa*a.v,bx=sb*b.u+cb*b.v,bz=cb*b.u-sb*b.v;const rel=(ax-bx)*h.x+(az-bz)*h.z;if(rel<=0)return 0;const ma=a.s.mass,mb=b.s.mass,J=1.24*rel/(1/ma+1/mb),ja=J/ma,jb=J/mb;
-  ax-=h.x*ja;az-=h.z*ja;bx+=h.x*jb;bz+=h.z*jb;a.u=sa*ax+ca*az;a.v=ca*ax-sa*az;b.u=sb*bx+cb*bz;b.v=cb*bx-sb*bz;a.r+=clamp((h.x*ca-h.z*sa)*h.p*-rel*.02,-.5,.5);b.r+=clamp((h.x*cb-h.z*sb)*h.q*rel*.03,-.5,.5);return rel }
+  touch.ja=ja;touch.jb=jb;touch.a=[h.x*ca-h.z*sa,h.x*sa+h.z*ca,h.p*.9];touch.b=[-h.x*cb+h.z*sb,-h.x*sb-h.z*cb,h.q*.9];ax-=h.x*ja;az-=h.z*ja;bx+=h.x*jb;bz+=h.z*jb;a.u=sa*ax+ca*az;a.v=ca*ax-sa*az;b.u=sb*bx+cb*bz;b.v=cb*bx-sb*bz;a.r+=clamp((h.x*ca-h.z*sa)*h.p*-rel*.02,-.5,.5);b.r+=clamp((h.x*cb-h.z*sb)*h.q*rel*.03,-.5,.5);return rel }
 
 // Everybody on the track together. R: the rivals, each with a driver in r.drv. The race asks it to move them all, lets cars touch, and counts their laps.
 // near: how much they ease off when they are far in front of you, chase: how much harder they push when you get away
 export class Field{
-  constructor(T,R,o={}){ this.T=T;this.R=R;this.laps=o.laps||2;this.near=o.near??.22;this.chase=o.chase??.20;this.me={prog:0,d:0,v:0,me:1};this.A=this.F=[...R,this.me];this.order=0;this.hits=0 }
+  constructor(T,R,o={}){ this.T=T;this.R=R;this.laps=o.laps||2;this.near=o.near??.22;this.chase=o.chase??.20;this.me={prog:0,d:0,v:0,me:1};this.A=this.F=[...R,this.me];this.order=0;this.hits=0;this.bumps=[] }
+  // a car that is out of the race and off the road
+  drop(r){this.A=this.A.filter(q=>q!==r)}
   // lanes off the start: two columns, eight meters apart
   grid(slot,order){ this.R.forEach((r,i)=>{const [p,d]=slot(order?order.indexOf(i):i);r.drv.start(p,d);r.lap=0;r.lt=0;r.best=NaN;r.done=0;this.copy(r)}) }
   copy(r){ const c=r.drv.car,l=c.loc;r.x=c.x;r.y=c.y;r.z=c.z;r.psi=c.psi;r.v=c.u;r.d=l.d;r.prog=r.drv.p;r.slope=l.slope;r.bank=l.bank;r.wa=c.wa;r.brk=c.brk>.08?1:0 }
   // me: your car and how far it has come. go: seconds since the lights. over: you have crossed the line. onHit: called when a rival touches you
   step(dt,car,prog,go,over){ const T=this.T,R=this.R,m=this.me;if(car){m.prog=prog;m.d=car.loc.d;m.v=car.u;this.F=this.A}else this.F=this.R;
-    for(const r of R){ const D=r.drv;let b=0;if(car&&!over&&!r.done&&go>6){const g=(r.prog-prog)*T.ds;b=g>40?-this.near*clamp((g-40)/260,0,1):g<-12?this.chase*clamp((-g-12)/130,0,1):0}D.boost+=(b-D.boost)*Math.min(1,dt*.5);{let w=0;for(const q of this.F)if(q!==r){const g=(q.prog-r.prog)*T.ds;if(g>3&&g<30&&Math.abs(q.d-r.d)<1.6)w=Math.max(w,1-(g-3)/27)}const c=D.car;c.draft=(c.draft||0)+(w-(c.draft||0))*dt*4}D.ease=r.done?.55:0;if(r.done)D.boost=-.35;D.step(dt,this.F,r,go);D.car.ev.length=0 }
-    for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++)if(touch(R[i].drv.car,R[j].drv.car)>.8)this.hits++;
-    for(const r of R){ this.copy(r);r.lt+=dt;const lp=Math.floor(r.prog/T.N);if(lp>r.lap){if(!(r.lt>=r.best))r.best=r.lt;r.lap=lp;r.lt=0;if(lp>=this.laps&&!r.done){r.done=1;r.fT=go;r.place=++this.order}} } }
+    this.bumps.length=0;for(const r of R){ if(r.gone)continue;const D=r.drv;let b=0;if(car&&!over&&!r.done&&go>6){const g=(r.prog-prog)*T.ds;b=g>40?-this.near*clamp((g-40)/260,0,1):g<-12?this.chase*clamp((-g-12)/130,0,1):0}D.boost+=(b-D.boost)*Math.min(1,dt*.5);{let w=0;for(const q of this.F)if(q!==r){const g=(q.prog-r.prog)*T.ds;if(g>3&&g<30&&Math.abs(q.d-r.d)<1.6)w=Math.max(w,1-(g-3)/27)}const c=D.car;c.draft=(c.draft||0)+(w-(c.draft||0))*dt*4}D.ease=r.done?.55:0;if(r.done)D.boost=-.35;D.step(dt,this.F,r,go);if(r.dm)for(const e of D.car.ev)if(e[0]==='wall'&&e[1]>2.2)this.bumps.push([r,e[1]*1.15,e[3],e[4],0]);D.car.ev.length=0 }
+    for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++)if(!R[i].gone&&!R[j].gone&&touch(R[i].drv.car,R[j].drv.car)>.8){this.hits++;if(R[i].dm&&touch.ja+touch.jb>4.4)this.bumps.push([R[i],touch.ja,...touch.a],[R[j],touch.jb,...touch.b])}
+    for(const r of R){ if(r.gone)continue;this.copy(r);r.lt+=dt;const lp=Math.floor(r.prog/T.N);if(lp>r.lap){if(!(r.lt>=r.best))r.best=r.lt;r.lap=lp;r.lt=0;if(lp>=this.laps&&!r.done){r.done=1;r.fT=go;r.place=++this.order}} } }
 }

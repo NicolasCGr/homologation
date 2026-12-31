@@ -46,9 +46,9 @@ export const Audio={
     this.post(o,o.q);if(o.start)this.post(o,{start:1}) },
   post(o,m){ if(!o.s){Object.assign(o.q,m);return}if(o.vo){if(m.start)o.vo.start();else if(m.cfg)o.vo=new Voice(m.cfg,this.ctx.sampleRate);else Object.assign(o.vo.t,m)}else o.s.port.postMessage(m) },
   // once per picture: what the car is doing right now
-  drive(o,v,dt,wet,ground){ if(!o)return;const s=o.spec,off=v.off>.5,g=off?(v.ground?.id||'loose'):ground;const shifting=v.shiftT>0,cutT=shifting&&(v.dir??1)>0&&s.tkind!=='auto';
+  drive(o,v,dt,wet,ground){ if(!o)return;const s=o.spec,off=v.off>.5,g=off?(v.ground?.id||'loose'):ground;const shifting=v.shiftT>0,cutT=shifting&&(v.dir??1)>0&&s.tkind!=='auto',bl=o.bl>0?(o.bl-=dt,o.ba):0;
     const surf=g==='ice'||g==='snow'?3:g&&g!=='asphalt'&&g!=='concrete'&&g!=='cobble'?2:wet?1:0,lim=v.thr>.5&&v.rpm>s.redline+50&&!shifting?1:0;
-    this.post(o,{rpm:v.rpm,thr:cutT?0:shifting?v.thr*.5:v.thr,boost:v.boost||0,u:v.u||0,gear:(v.gear??0)+1,slip:Math.max(v.slip||0,(v.work||0)>.9&&Math.abs(v.u)>9&&!v.S?.16+.15*Math.min(1,((v.work||0)-.9)/.09):0),surf,rough:g==='cobble'?.6:off?.3:0,kerb:v.kerb?1:0,lim,nos:v.nosOn?1:0,brk:v.brk||0}) },
+    this.post(o,{rpm:v.rpm,thr:Math.max(bl,cutT?0:shifting?v.thr*.5:v.thr),boost:v.boost||0,u:v.u||0,gear:(v.gear??0)+1,slip:Math.max(v.slip||0,(v.work||0)>.9&&Math.abs(v.u)>9&&!v.S?.16+.15*Math.min(1,((v.work||0)-.9)/.09):0),surf,rough:g==='cobble'?.6:off?.3:0,kerb:v.kerb?1:0,lim,nos:v.nosOn?1:0,brk:v.brk||0}) },
   // another car: level by distance, place by direction, and the pitch bends as it goes by
   rival(o,rpm,dist,pan,thr=1,spec,dt=.016){ if(!o)return;const t=this.ctx.currentTime;
     if(spec&&spec!==o.spec){ if(!o.sw){o.sw=.18}o.sw-=dt;o.out?.gain.setTargetAtTime(0,t,.04);if(o.sw>0)return;o.sw=0;o.spec=spec;o.cfg=levels(voiceCfg(spec,1),Voice);this.post(o,{cfg:o.cfg});o.d0=dist }
@@ -74,9 +74,48 @@ export const Audio={
     let m=0;for(let i=0;i<n;i++)m=Math.max(m,Math.abs(d[i]));for(let i=0;i<n;i++)d[i]*=.9/m*Math.min(1,(n-i)/400);return B[id]=b },
   latch(on,k,end){ if(!this.ctx)return;if(on){this.hit('latch',.20);this.burst('bandpass',900,1.4,.04,.10,.05)}else if(end){const h=k==='H'||k==='K';this.hit('thud',h?.62:.50,h?.86:1.1);this.hit('latch',.13,h?.8:1,.016)} },
   crash(v){ const g=clamp(v/16,.08,.9);this.hit('sheet',g*.75,1.12-g*.25);this.hit('thud',g*.7,.9);if(v>3)this.hit('plastic',g*.5,1,.02);if(v>9)this.hit('glass',g*.22,1,.05) },
+  // metal folding: a deep boom, the crunch of panels giving way one after the other, bits raining down on the road
+  wreck(v,end){ if(!this.ctx)return;const g=clamp(v/18,.2,1);this.hit('thud',g*.9,.62);this.burst('lowpass',320,.7,.55*g,.24);const n=3+Math.round(g*7);for(let i=0;i<n;i++){const t=.012+Math.pow(Math.random(),1.6)*.30*(.5+g);this.hit(i%3?'sheet':'plastic',g*(.18+.32*Math.random()),.62+Math.random()*.9,t);if(i<5)this.burst('bandpass',700+Math.random()*2200,1.1,.13*g,.05+.06*Math.random(),t)}if(end||v>10)this.hit('glass',.24*g,.9+Math.random()*.2,.03);for(let i=0;i<4+g*8;i++)this.hit(Math.random()<.5?'plastic':'lever',.05+.05*Math.random(),1.2+Math.random()*1.3,.32+Math.random()*.9) },
+  // the engine dies: it chugs, misses and stands still
+  stall(o){ if(!o||!this.ctx)return;this.post(o,{thr:0,rpm:260});setTimeout(()=>{if(o.live&&o.out)o.out.gain.setTargetAtTime(.0,this.ctx.currentTime,.5)},900);this.burst('highpass',2600,.6,.10,1.8,.5) },
   scrape(){ this.burst('bandpass',1900,1.6,.10,.14);this.hit('plastic',.08,1.3) },
   // every gearbox changes gear in its own way
-  shift(kind,up=1){ if(!this.ctx)return;const k=kind===true||kind===1?'seq':kind||'manual',q=this.v==='seat'?1.35:.8;if(k==='seq'){this.hit('dog',.34*q,up>0?1:.88);this.burst('highpass',4200,.7,.05*q,.09,.035)}else if(k==='dct'){this.hit('lever',.13*q,1.1);this.hit('thud',.14*q,1.5,.02)}else if(k==='auto')this.hit('thud',.12*q,1.2);else{this.hit('thud',.12*q,1.35);this.hit('lever',.17*q,.92,.09);this.hit('lever',.24*q,1.06,.19)} },
+  // ---- gear changes. Each is a small story in time, told by the parts that really touch ----
+  // o: trans (part id), shifter (S_gate...), load 0..1, d: how long the change takes, cross: the lever changes plane
+  // the same, straight from a car: g0 and g1 are the gears
+  change(s,g0,g1,load=.6,d){ const k=s.cfg||{},H=s.tkind==='manual';this.shift(s.tkind,g1>=g0?1:-1,{trans:k.trans,shifter:k.shifter?'S_'+({stock:'stock',wood:'wood'}[k.shifter]||k.shifter):'S_stock',load,d:d||clamp(s.shift*1.35,.30,.62),cross:H&&(g0>>1)!==(g1>>1)}) },
+  shift(kind,up=1,o={}){ if(!this.ctx)return;const k=kind===true||kind===1?'seq':kind||'manual',seat=this.v==='seat',gar=this.v==='garage',near=seat||gar||this.v==='near',L=clamp(o.load??.6,0,1),d=o.d||.42,E=this.main,sh=o.shifter||'S_stock',hand=(near?1:.62),low=seat?1.15:.85;
+    if(k==='manual'){ const g=sh==='S_gate'?'gate':/S_(short|pistol|tall|link)/.test(sh)?'steel':'soft';
+      this.play('pedal',.20*hand,1,0);this.play('out_'+g,.30*hand,up>0?1:.94,d*.20);if(o.cross)this.play(g==='gate'?'slide_gate':'slide',.050*hand,1,d*.34);this.play('synchro',(.034+.022*L)*hand,up>0?1:1.18,d*.50);this.play('in_'+g,.46*hand,up>0?1:1.05,d*.66);this.play('takeup',(.12+.26*L)*low,1,d*.93);if(up<0)this.blip(.16,.55) }
+    else if(k==='seq'){ const zero=o.trans==='z8',air=zero||/^s[78]$/.test(o.trans||'');
+      if(zero){this.play('seam',.34*hand,up>0?1:.92,0);this.play('takeup',.10*low*L,1.5,.012)}
+      else{ this.play('drum',.22*hand,1,0);this.play(up>0?'dogs':'dogs2',(.34+.16*L)*(near?1:.78),up>0?1:.93,.022);this.play('takeup',(.14+.34*L)*low,1.12,.030);if(!air){this.play('out_steel',.16*hand,1.1,.0);this.play('in_steel',.20*hand,.92,.115)} }
+      if(air)this.play('air',(gar?.085:near?.065:.028),up>0?1:1.08,.052);if(up>0&&L>.45)this.burst_(2,zero?.4:1);if(up<0)this.blip(.13,.75) }
+    else if(k==='dct'){ this.play('paddle',near?.13:.03,1,0);this.play('hydro',.22*low,up>0?1:1.12,.016);this.play('takeup',(.04+.12*L)*low,1.35,.034);if(up>0&&L>.62)this.burst_(1,1);if(up<0)this.blip(.15,.6) }
+    else{ const race=o.trans==='a5';if(race){this.play('hydro',.26*low,.92,0);this.play('takeup',(.20+.36*L)*low,.95,.026);this.play('dogs2',.07*hand,.72,.030);if(up>0&&L>.6)this.burst_(1,.6)}else{this.play('hydro',.20*low,.84,0);this.play('takeup',(.05+.14*L)*low,.82,.05)} } },
+  // the engine's own part in it: a short gap in the spark lets fuel burn in the pipes, and on the way down the computer opens the throttle for a moment
+  burst_(k){ if(this.main)this.post(this.main,{brap:k}) },
+  blip(t,a){ if(this.main){this.main.bl=t;this.main.ba=a} },
+  // the high-voltage side of a hybrid wakes up: two heavy relays, and the electronics between them charge with a rising note
+  hv(at=0){ if(!this.ctx)return;this.play('relay',.24,1,at);this.tone_(at+.03,420,1650,.42,.018);this.play('relay',.30,.88,at+.46) },
+  tone_(at,f1,f2,d,g){const c=this.ctx,t=c.currentTime+at,o=c.createOscillator(),a=c.createGain();o.type='triangle';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(g,t+d*.3);a.gain.exponentialRampToValueAtTime(.0006,t+d);o.connect(a);a.connect(this.out());o.start(t);o.stop(t+d+.02)},
+  play(id,g,rate=1,at=0){ const c=this.ctx;if(!c||g<.004)return;const B=this.gear(id),b=B[this.vr=((this.vr||0)+1)%B.length],s=c.createBufferSource(),a=c.createGain();s.buffer=b;s.playbackRate.value=rate*(.975+Math.random()*.05);a.gain.value=g*(.88+Math.random()*.24);s.connect(a);a.connect(this.out());s.start(c.currentTime+at) },
+  // One sound, three slightly different takes. Every line is a contact: [when, how hard, material, grit]
+  gear(id){ const G=this.gb||(this.gb={});if(G[id])return G[id];const c=this.ctx,sr=c.sampleRate,
+      // what rings: [Hz, loudness, decay per second]. The case is the gearbox and the tunnel it hangs in
+      M={case:[[88,.9,27],[171,.6,36],[263,.42,44]],shaft:[[44,1,19],[83,.75,27],[136,.42,36],[232,.2,52]],soft:[[158,.9,44],[334,.7,62],[820,.42,95],[1690,.2,150]],steel:[[196,.75,46],[517,.8,70],[1484,.85,96],[2960,.58,132],[4730,.26,185]],
+        gate:[[214,.5,50],[1240,.55,72],[2154,.85,40],[3487,.95,46],[5236,.72,60],[7910,.42,88]],dog:[[118,1,30],[232,.95,40],[487,.95,54],[905,.85,70],[1632,.95,86],[2744,.72,104],[4350,.40,136],[6210,.20,175]],tick:[[1910,.6,185],[3720,.55,235],[6100,.25,300]],pad:[[62,1,40],[121,.45,54]],click:[[3120,.7,250],[5420,.55,330],[8200,.2,400]],oil:[[74,1,36],[143,.55,50],[214,.25,60]],relay:[[186,.8,60],[742,.7,95],[1980,.8,140],[3650,.5,190]]},
+      // grit: [loudness, decay, from Hz, to Hz, attack s]
+      S={pedal:[[0,1,'pad',[.12,60,90,700,.006]]],out_soft:[[0,.7,'soft',[.22,210,500,3600]]],out_steel:[[0,.7,'steel',[.34,290,1300,8500]],[.0062,.18,'tick']],out_gate:[[0,.62,'gate',[.36,260,1800,12000]],[.0074,.30,'gate']],
+        in_soft:[[0,1,'soft',[.26,150,300,3200]],[.0115,.30,'soft'],[.001,.5,'case']],in_steel:[[0,1,'steel',[.42,220,900,9000]],[.0092,.36,'steel',[.16,300,2000,9000]],[.001,.5,'case']],in_gate:[[0,.9,'gate',[.46,200,1500,13000]],[.0105,.52,'gate',[.2,260,2500,13000]],[.024,.16,'gate'],[.001,.42,'case'],[.0005,.5,'steel']],
+        slide:[[0,.25,null,[.5,34,900,4200,.022]]],slide_gate:[[0,.4,null,[.6,30,2200,9500,.018]],[.020,.10,'gate'],[.041,.13,'gate']],synchro:[[0,1,null,[.8,30,620,2300,.020]],[.004,.10,'case']],takeup:[[0,1,'shaft',[.06,40,40,320,.004]],[.031,.34,'shaft']],
+        drum:[[0,.7,'tick',[.4,300,1800,9000]],[.013,.5,'tick'],[.0135,.35,'case']],dogs:[[0,1,'dog',[.9,165,800,12500]],[.0068,.55,'dog',[.4,210,1500,12000]],[.0152,.24,'dog'],[.0005,.9,'case']],dogs2:[[0,.7,'dog',[.7,175,800,11000]],[.0105,.95,'dog',[.6,180,900,11500]],[.0235,.34,'dog'],[.011,.8,'case']],
+        seam:[[0,.8,'steel',[.5,300,1600,12000]],[.0032,.55,'tick'],[.001,.35,'case']],air:[[0,.35,'click'],[.004,.8,null,[.9,26,2300,10500,.012]]],paddle:[[0,.8,'click',[.2,420,2500,12000]],[.041,.5,'click',[.14,420,2500,12000]]],hydro:[[0,1,'oil',[.42,58,130,1250,.010]],[.021,.3,'oil']],relay:[[0,1,'relay',[.5,210,700,8000]],[.0085,.4,'relay'],[.001,.4,'case']]}[id];
+    let seed=id.length*7919+id.charCodeAt(0)*131+17;const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+    return G[id]=[0,1,2].map(v=>{ const n=sr*.42|0,b=c.createBuffer(1,n,sr),D=b.getChannelData(0);for(const[t0,A,m,gr]of S){const i0=(t0*(1+.10*(R()-.5))*sr)|0;
+        if(m)for(const[f,g,k]of M[m]){const w=TAU*f*(1+.022*(R()-.5))/sr,p=(R()-.5)*.6,q=Math.exp(-k*(1+.12*(R()-.5))/sr),a0=A*g*(.82+.36*R());let e=a0;const rise=sr*.00035;for(let i=0;i+i0<n&&e>.0006;i++){D[i0+i]+=Math.sin(w*i+p)*e*(i<rise?i/rise:1);e*=q}}
+        if(gr){const[g,k,lo,hi,at=.0004]=gr,a1=1-Math.exp(-TAU*Math.min(hi,sr*.45)/sr),a2=1-Math.exp(-TAU*lo/sr);let y1=0,y2=0,y3=0,y4=0;const up=at*sr;for(let i=0;i+i0<n;i++){const e=(i<up?i/up:1)*Math.exp(-k*Math.max(0,i-up)/sr);if(e<.0008&&i>up)break;y1+=(R()*2-1-y1)*a1;y3+=(y1-y3)*a1;y2+=(y3-y2)*a2;y4+=(y3-y2-y4)*a2;D[i0+i]+=(y3-y2-y4)*e*g*A*1.9}}}
+      let m=0;for(let i=0;i<n;i++)m=Math.max(m,Math.abs(D[i]));for(let i=0;i<n;i++)D[i]*=.92/m*Math.min(1,(n-i)/500);return b }) },
   beep(go){this.tone(go?880:440,go?.55:.18,.2,'triangle')},
   click(){this.tone(620,.05,.05,'triangle',420)},
   cash(){[880,1175,1568].forEach((f,i)=>setTimeout(()=>this.tone(f,.16,.08,'triangle'),i*70))},

@@ -21,6 +21,12 @@ c=mix(c,c*c*(3.-2.*c),con);c=c+lift*(1.-c)*(1.-c)*c*4.;vec2 q=v-.5;c*=1.-vig*dot
 }
 // Motion blur: every point of the world is smeared along the way it moved on the screen since the last picture. Cars that drive along with you stay sharp.
 const M4=()=>new THREE.Matrix4();
+// puts the blurred world back into the picture that has depth and smooth edges, so that the cockpit can be drawn on top of it
+export class BackPass extends Pass{
+  constructor(){ super();this.m=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,uniforms:{t:{value:null}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'varying vec2 v;uniform sampler2D t;void main(){gl_FragColor=texture2D(t,v);}'});this.q=new FullScreenQuad(this.m) }
+  render(r,write,read){ this.m.uniforms.t.value=read.texture;r.setRenderTarget(write);this.q.render(r) }
+  dispose(){this.m.dispose();this.q.dispose()}
+}
 export class BlurPass extends Pass{
   constructor(){ super();this.k=.5;this.pv=M4();this.p0=new THREE.Vector3(1e9,0,0);this.m=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,uniforms:{t:{value:null},z:{value:null},I:{value:M4()},P:{value:M4()},B:{value:[M4(),M4(),M4(),M4()]},n:{value:0},k:{value:0},as:{value:1.7}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`varying vec2 v;uniform sampler2D t;uniform highp sampler2D z;uniform highp mat4 I,P,B[4];uniform int n;uniform float k,as;

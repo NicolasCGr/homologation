@@ -11,10 +11,10 @@ export function driftPlan(T,s,prof){ if(!prof||!prof.VC)prof=lapSim(T,s);const A
 export class Coach{
   constructor(T,s,prof){ this.T=T;this.s=s;this.P=prof&&prof.VC?prof:lapSim(T,s);this.C=corners(T);this.need=0;this.next=null;this.dist=0;this.stop=null }
   ahead(i,j){const T=this.T;let d=(j-i)*T.ds;if(d<-T.L*.02)d+=T.L;return d}
-  step(c){ const T=this.T,P=this.P,u=Math.max(0,c.u),lc=c.loc,br=P.brk?P.brk[clamp(u|0,0,149)]:9,have=br*(P.slide?1:1.16);let need=0;
+  step(c){ const T=this.T,P=this.P,u=Math.max(0,c.u),lc=c.loc,br=P.brk?P.brk[clamp(u|0,0,149)]:9,have=br*(P.slide?1:1.05);let need=0;
     if(this.stop!==null){let d=this.stop-(lc.i+lc.f)*T.ds;if(d<-T.L/2)d+=T.L;need=d>-6?(u*u)/(2*Math.max(1.5,d-1))/have:0}
     else{ let j=lc.i,x=0;const lim=u*u/12+30;while(x<lim){x+=T.LD[j];j=T.wrap(j+1);const v=P.VC[j]*1.03;if(v<u){const n=(u*u-v*v)/(2*Math.max(3,x-1.5))/have;if(n>need)need=n}} }
     this.need=need;let b=null,bd=1e9;for(const k of this.C){const d=this.ahead(lc.i,k.i0),inn=T.wrap(lc.i-k.i0)*T.ds<k.len;if(inn){b=k;bd=0;break}if(d>0&&d<bd){bd=d;b=k}}this.next=b;this.dist=bd;return need }
   // level 1 only steps in when you would clearly miss the corner; level 2 brakes for you
-  help(inp,level){ this.on=0;if(!level||inp.hb)return;const t=level>1?.74:1.02,n=this.need;if(n>t){const b=clamp((n-t)*(level>1?3.2:3.6)+.35,0,1);if(b>inp.brk){inp.brk=b;inp.thr=0;this.on=1}} }
+  help(inp,level){ this.on=0;if(!level||inp.hb)return;const t=level>1?.72:.88,n=this.need;if(n>t){const b=clamp((n-t)*(level>1?3.2:4.2)+(level>1?.35:.55),0,1);if(b>inp.brk){inp.brk=b;inp.thr=0;this.on=1}} }
 }

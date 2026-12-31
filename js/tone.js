@@ -48,7 +48,7 @@ export function voiceCfg(s,lite){
     lr:I.lr,fa:I.fa,airbox:I.airbox,dry:I.dry,boxi:I.boxi,iloud:I.loud*(T?.45:S?.7:1),
     tick:ohv?[1750,3350]:[2900+ (iron?0:350),5400],block:(iron?820:1150)*(n>8?.85:1),mech:(ohv?1.25:1)*(cf.cams==='race'?1.5:cf.cams==='pneu'?1.2:1),
     turbo:T?{...T,tau:Math.max(.08,s.tau||.3),pass:.62,recirc:!T.flutter&&(cf.intake==='stock'||cf.exhaust==='stock'),flutter:T.flutter||0,g:cf.intake==='stock'?.55:1}:null,
-    sc:S||null,gear:g,fd:s.fd||3.7,wr:s.r||.33,tire:TIRE[cf.tires]||TIRE.uhp,brake:BRK[cf.brakes]||BRK.stock,iso:{s1:.85,s2:.6,s3:.35}[cf.weight]||1,mid:MR?1:0,drv:s.tkind,mot:E.em?{z:24,g:Math.min(1,E.em.kw/200)}:null,cam:/gear/.test(E.head)||E.gt?{z:29,g:1}:cf.cams==='pneu'?{z:33,g:.5}:null};
+    sc:S||null,gear:g,fd:s.fd||3.7,wr:s.r||.33,tire:TIRE[cf.tires]||TIRE.uhp,brake:BRK[cf.brakes]||BRK.stock,iso:{s1:.85,s2:.6,s3:.35}[cf.weight]||1,mid:MR?1:0,drv:s.tkind,mot:E.em?{g:Math.min(1.15,.55+E.em.kw/320),a:E.em.kw>200?[{w:1,r:8.4,g:1,o:[[4,.16,.8],[24,1,1],[48,.34,.9],[17.2,.22,1]]},{w:0,r:1.9,g:.45,o:[[24,.8,.6],[48,.3,.5]]}]:[{w:0,r:1.42,g:1,o:[[4,.16,1],[24,1,1.1],[48,.34,1],[13.4,.28,1]]},{w:1,r:7.1,g:.40,o:[[24,.8,1]]}]}:null,eturbo:/^t?t2e$/.test(cf.induction)?1:0,cam:/gear/.test(E.head)||E.gt?{z:29,g:1}:cf.cams==='pneu'?{z:33,g:.5}:null};
 }
 // loudness is measured once per build on the main thread, so the audio thread never has to stop for it
 const LV=new Map();

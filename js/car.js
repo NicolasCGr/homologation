@@ -60,7 +60,7 @@ export function buildCar(cfg,opt={}){
       add(shared(cfg.body+'/'+n,()=>joined(s?sided(pk.get(k),s):pk.get(k))),q);if(s){const ci=packNow(`assets/car/${cfg.body}-i.png`);if(ci?.groups.includes(k+'I'))q.userData.card=()=>shared(cfg.body+'/'+n+'I',()=>joined(sided(ci.get(k+'I'),s)))}
       const ax=h?new THREE.Vector3(h.a[0],h.a[1]*m,h.a[2]*m).normalize():new THREE.Vector3(1,0,0);pan[n]={g:piv,q,ax,r:h?h.r:0,v:0,to:0,k,s,both:!!h?.both,set(v){this.v=v;piv.quaternion.setFromAxisAngle(ax,this.r*v)}};q.traverse(o=>{o.userData.panel=n})}}
   // bolt-ons
-  const AF={lip:'F_lip',split:'F_split',race:'F_race'}[cfg.aeroF],FL={flat:'L_flat',diff:'L_diff',diffuser:'L_diff',tunnel:'L_tunnel',fan:'L_flat'}[cfg.floor];if(AF)grp(AF);if(FL&&!(B.concept&&cfg.floor===B.cab.floor))grp(FL);   // a concept car wears its own floor
+  const AF={lip:'F_lip',split:'F_split',race:'F_race'}[cfg.aeroF],FL={flat:'L_flat',diff:'L_diff',diffuser:'L_diff',tunnel:'L_tunnel',fan:'L_flat'}[cfg.floor];const aF=AF?grp(AF):[];if(FL&&!(B.concept&&cfg.floor===B.cab.floor))grp(FL);   // a concept car wears its own floor
   if(cfg.floor==='fan'){const add=()=>{const T=I.tips?.[0],k=clamp((I.W-.22)/.80,.66,1),q=new THREE.Group();q.scale.setScalar(k);q.position.set(0,.155+.15*k,-I.hl+.115);piece(FAN,'house',{to:q});G.userData.fans=[];for(const s of[-1,1]){const f=piece(FAN,'fan');f.position.x=s*.190;q.add(f);G.userData.fans.push(f)}body.add(q)};G.userData.fans=[];ready([FAN])?add():load([FAN]).then(add)}
   const ar=cfg.aeroR,back=[];if(ar==='duck')back.push(...grp('R_duck'));let wing=null;
   if(ar==='wing'||ar==='gt'||ar==='active'){wing=new THREE.Group();const p=I['R_'+ar]||[1,-1];wing.position.set(0,p[0],p[1]);grp('R_'+ar,wing);body.add(wing);back.push(...grp('R_'+ar+'S'),wing);wing.rotation.x=-(.05+.20*(cfg.tune?.wr??.6))}else grp('wing');
@@ -75,7 +75,7 @@ export function buildCar(cfg,opt={}){
   {const t=shared('blob',()=>new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2)),m=new THREE.Mesh(t,mat('blob'));if(!m.material.map){m.material.map=blob();m.material.needsUpdate=true}m.scale.set(I.W*2.5,1,I.hl*2.6);m.position.y=.022;m.renderOrder=1;m.name='ao';G.add(m);G.userData.ao=m}
   const low=part('susp',cfg.susp).low;body.position.y=-low*.55;const tips=[];for(const t of I.tips||[])for(const s of t[0]?[1,-1]:[1])tips.push(new THREE.Vector3(t[0]*s,t[1],t[2]));
   if(lo<2)setDirt(DU,opt.clean?{}:cfg);
-  G.userData={...G.userData,DU,setDirt:(o,k)=>{setDirt(DU,o,k);if(lo<2)setDirt(PU,o,k)},body,wheels,mats,I,pan,S:I.prof?profile(I):null,cfg,low:-low*.55,zf:I.zf,zr:I.zr,hl:I.hl,W:I.W,tips,wing,lo};
+  G.userData={...G.userData,DU,setDirt:(o,k)=>{setDirt(DU,o,k);if(lo<2)setDirt(PU,o,k)},body,wheels,mats,I,pan,aF,S:I.prof?profile(I):null,cfg,low:-low*.55,zf:I.zf,zr:I.zr,hl:I.hl,W:I.W,tips,wing,lo};
   // the full car comes with its cabin; the door cards hang on the doors
   if(!lo&&!opt.bare&&I.in&&cabinReady(cfg.body)){const cab=G.userData.cab=new Cabin(cfg,G,{spec:opt.spec,vmax:opt.vmax,metric:opt.metric,cast:opt.castIn});for(const n in pan){const q=pan[n].q;if(q.userData.card){const a=cab.pick.length;cab.add(q.userData.card(),q,'trim');for(const m of cab.pick.slice(a))m.userData.panel=n}}}
   return G }

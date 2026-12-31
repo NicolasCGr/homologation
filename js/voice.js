@@ -63,7 +63,7 @@ export class Voice{
     const rpm0=this.rpm,rpm1=this.rpm=rpm0+(t.rpm*hunt-rpm0)*(q?1:1-Math.exp(-n*dt/(this.starter>.32?.05:.018))),thr=this.thr+=(t.thr-this.thr)*(q?1:1-Math.exp(-n*dt/.022));
     const rn=clamp(rpm1/c.redline,0,1.1),idle=rpm1<c.idle*1.35,mapT=(.30+(idle?.10:0)+.72*Math.pow(thr,.62)*(1-.10*rn))*(1+(c.full-1)*t.boost*thr);this.map+=(clamp(mapT,.24,c.full*1.05)-this.map)*(q?1:1-Math.exp(-n*dt/.035));const map=this.map;
     const overrun=thr<.06&&rpm1>c.idle*1.7&&this.starter<=0;if(!overrun&&thr>.5&&rn>.4)this.hot=Math.min(1,this.hot+n*dt*1.6);else this.hot=Math.max(0,this.hot-n*dt*(overrun?.55:.2));
-    const sig=idle?c.lope:.035,kf=c.kb;let ph=this.ph;const popP=c.pops*this.hot;
+    const sig=idle?c.lope:.035,kf=c.kb;let ph=this.ph;if(t.brap){this.br=t.brap;this.bz=t.brap===1?.085:.060;if(this.br===1)this.cut=.050;t.brap=0}const bz=this.bz>0&&!q;if(bz)this.bz-=n*dt;const popP=bz?1:c.pops*this.hot;
     // ignition cut at the limiter
     if(t.lim&&this.lim<=0&&this.cut<=0){this.cut=.055;this.lim=.10}this.cut-=n*dt;this.lim-=n*dt;const cut=this.cut>0&&!q;
     // turbo shaft: pushed up by exhaust, coasts down on its bearings
@@ -77,7 +77,7 @@ export class Voice{
         // waves arriving at the valve and at the collector
         let b=pb[i].at(dl[i]);
         if(p<evo||p>=ivc){ if(st[i]===2){st[i]=0;piv[i]=P[i];mech+=.8}
-          if(st[i]===0&&p<evo){st[i]=1;const z=this.rnd(),mis=idle&&z*.5+.5<c.miss;burn[i]=this.fuel&&!overrun&&!cut&&!mis?kf*this.cg[i]*(1+sig*this.rnd()):1.16;mech+=burn[i]>2?.5*map:.1;this.kx=burn[i]>2?map:0;if((overrun||cut)&&popP>.01&&this.rnd()*.5+.5<popP*(cut?90:46)*120/(rpm*N)){const z2=Math.abs(this.rnd());this.pop[bk[i]]=(.25+.75*z2*z2)*(1.2+c.pops*3)/(this.ge*c.loud)*.9}}
+          if(st[i]===0&&p<evo){st[i]=1;const z=this.rnd(),mis=idle&&z*.5+.5<c.miss;burn[i]=this.fuel&&!overrun&&!cut&&!mis?kf*this.cg[i]*(1+sig*this.rnd()):1.16;mech+=burn[i]>2?.5*map:.1;this.kx=burn[i]>2?map:0;if(bz&&this.kx<1.5&&(this.br===1||this.rnd()>-.2)){const z2=Math.abs(this.rnd());this.pop[bk[i]]=(this.br===1?.40+.35*z2:.30+.9*z2*z2)*(1.1+c.pops*1.6)*clamp(rn*1.3,.35,1)/(this.ge*c.loud)*.9}else if((overrun||cut)&&popP>.01&&this.rnd()*.5+.5<popP*(cut?90:46)*120/(rpm*N)){const z2=Math.abs(this.rnd());this.pop[bk[i]]=(.25+.75*z2*z2)*(1.2+c.pops*3)/(this.ge*c.loud)*.9}}
           fi[i]=b*.95 }
         else{ if(st[i]!==2){if(st[i]===0)burn[i]=1.16;st[i]=2;P[i]=piv[i]*burn[i];mech+=.35}
           let Pc=P[i];const v=V[x];Pc-=g*Pc*dV[x]*dp/v;
@@ -137,8 +137,17 @@ export class Voice{
     const gb=c.gear,on=t.gear>0||t.u>1;if(gb&&gb.g>0){const f=rev*gb.z,fo=Math.abs(t.u)/c.wr/TAU*c.fd*gb.zf,A=gb.g*(t.gear>0?1:.25)*(.25+.75*Math.abs(load))*Math.min(1,rn*1.5),Af=gb.gf*Math.min(1,Math.abs(t.u)/28)*(.45+.55*Math.abs(load));
       for(let s=0;s<n;s++){let p=this.gp+f*dt;p-=p|0;this.gp=p;let q=this.gq+fo*dt;q-=q|0;this.gq=q;let r=this.op+rev*dt;r-=r|0;this.op=r;const am=1+.30*Math.sin(TAU*r)+.12*Math.sin(TAU*2*r+1);o3[s]+=(Math.sin(TAU*p)+.45*Math.sin(TAU*2*p+.7)+.20*Math.sin(TAU*3*p))*am*A*.045+(Math.sin(TAU*q)+.35*Math.sin(TAU*2*q+.3))*Af*.030}}
     if(c.cam){let f=rev*c.cam.z;for(let s=0;s<n;s++){let p=this.tw+f*dt;p-=p|0;this.tw=p;o3[s]+=(Math.sin(TAU*p)+.4*Math.sin(TAU*2*p))*c.cam.g*rn*rn*.035}}
-    // an electric motor on the crank: the hum of its poles, and the switching of the inverter around it
-    if(c.mot){const f=rev*c.mot.z,A=c.mot.g*(.18+.82*Math.abs(load))*(1.15-.65*rn)*Math.min(1,rn*4);let m=this.mt||[0,0,0];for(let s=0;s<n;s++){m[0]+=f*dt;m[0]-=m[0]|0;m[1]+=f*2*dt;m[1]-=m[1]|0;m[2]+=(5400+f*.5)*dt;m[2]-=m[2]|0;o3[s]+=((f<9000?Math.sin(TAU*m[0]):0)+(f<7000?.42*Math.sin(TAU*m[1]+.5):0))*A*.030+Math.sin(TAU*m[2]+.8*Math.sin(TAU*m[0]))*A*.0055}this.mt=m}
+    // Hybrids. A motor hums at the pull of its magnets: six and twelve times per turn of the electric field, so its pitch follows whatever it is
+    // geared to. One on the wheels glides straight through every gear change. The casing rings where those notes cross its own.
+    // Around that sits the inverter: it switches the current thousands of times a second, in steps, with side tones that spread as the car speeds up.
+    // On the brakes the motor turns into a generator, and that whine is the loudest of all, falling as the car slows down
+    if(c.mot){const M=this.ms||(this.ms={u:0,q:0,g:0,fs:3150,sp:0,sa:0,sb:0,P:c.mot.a.map(m=>m.o.map(()=>0))}),kk=1-Math.exp(-n*dt/.045),mv=t.gear>0?Math.abs(t.u):0;M.u+=(mv-M.u)*kk;const br=clamp((t.brk||0)*1.05,0,1)*clamp((M.u-2)/6,0,1),lift=thr<.06&&rn>.2?.30*clamp(M.u/12,0,1):0,q1=thr>.06?thr*(1.06-.45*clamp(M.u/75,0,1)):0,g1=Math.max(br,lift);M.q+=(q1-M.q)*kk;M.g+=(g1-M.g)*kk;
+      const on=clamp((M.u+rn*8)/1.2,0,1),ring=f=>.30+1.0/(1+Math.pow((f-1380)/330,2))+.95/(1+Math.pow((f-3150)/620,2))+.45/(1+Math.pow((f-5600)/1100,2)),tone=[];let fe=0;
+      c.mot.a.forEach((m,i)=>{const fm=(m.w?M.u/c.wr/TAU:rev)*m.r;if(m.w||i===0)fe=Math.max(fe,fm*4);m.o.forEach(([k,a,r],j)=>{const f=fm*k;if(f<30||f>15500)return;tone.push([M.P[i],j,f*dt,a*m.g*(M.q*(1+.0*r)+M.g*r*1.25+.05)*ring(f)*on*c.mot.g*.095*clamp((15500-f)/3000,0,1)])})});
+      const fsT=M.u<6?3150:M.u<19?6300:9450;M.fs+=(fsT-M.fs)*(1-Math.exp(-n*dt/.018));const ap=(M.q*.8+M.g+.10)*c.mot.g*.017*on,f1=M.fs*dt,f2=(M.fs+2*fe)*dt,f3=Math.max(200,Math.abs(M.fs-2*fe))*dt;
+      for(let s=0;s<n;s++){let y=0;for(const q of tone){let p=q[0][q[1]]+q[2];p-=p|0;q[0][q[1]]=p;y+=Math.sin(TAU*p+.22*Math.sin(TAU*2*p))*q[3]}M.sp+=f1;M.sp-=M.sp|0;M.sa+=f2;M.sa-=M.sa|0;M.sb+=f3;M.sb-=M.sb|0;y+=(.55*Math.sin(TAU*M.sp)+Math.sin(TAU*M.sa)+Math.sin(TAU*M.sb))*ap*(1+.25*this.rnd());o3[s]+=y}}
+    // the electric motor on the shaft of a turbo: it is up to speed before the exhaust is, and you hear it do that
+    if(c.eturbo){const E_=this.et||(this.et={w:.1,p:0,q:0}),up=thr>.15?1:.12;E_.w+=(up-E_.w)*(1-Math.exp(-n*dt/(up>E_.w?.10:.55)));const f=(900+5200*E_.w)*dt,a=Math.max(0,up-(this.w||0))*.030+.006*E_.w*thr;for(let s=0;s<n;s++){E_.p+=f;E_.p-=E_.p|0;E_.q+=f*2.01;E_.q-=E_.q|0;o2[s]+=(Math.sin(TAU*E_.p)+.35*Math.sin(TAU*E_.q))*a}}
     if(this.starter>.32){const k=Math.min(1,(1.05-this.starter)*9);for(let s=0;s<n;s++){const wob=1+.16*Math.sin(TAU*this.ph*c.cyl.length/720);let p=this.gp+(610*wob)*dt;p-=p|0;this.gp=p;o3[s]+=((p*2-1)*.05+Math.sin(TAU*p*2)*.035+this.rnd()*.018)*k*wob}}
     if(t.nos>0)for(let s=0;s<n;s++)o2[s]+=this.hs.run(this.rnd())*.075;
   }

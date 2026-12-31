@@ -1,4 +1,5 @@
 // The garage view behind the menus. Shows a car, the working machinery inside it, or one part on its own.
+import {dentAll} from './damage.js';
 import * as THREE from 'three';
 import {buildCar,buildWheel,disposeCar,carReady,loadCar} from './car.js';
 import {buildEngine,filesFor,filesCar,ready,load,trimMech} from './mech.js';
@@ -50,14 +51,14 @@ export class Stage{
     if(cat==='shifter'&&!seat){const E=cab.I.eye,h=cab.I.sh,x=h[0]-E[0],z=h[2]-E[2],y=h[1]+.09-E[1];this.lookTo=[Math.atan2(x,z)+.10,Math.atan2(y,Math.hypot(x,z))+.09];this.sf=.66;const k=cab.lk.T+(cab.lk.S||'');if(k!==this.dk){this.dk=k;this.demo={t:-.35,i:-1,cab}}}else this.dk='';this.hover('');this.g.U?.sat?.(true) }
   // the lever on its own: up through the gears of an H pattern, or pull, pull, push for the others
   demoStep(dt){ const d=this.demo,cab=this.car?.userData.cab;if(!d)return;if(d.cab!==cab||!this.sitTo){this.demo=null;return}if(this.sit<.96)return;d.t+=dt;const H=cab.lk.m==='man',L=H?[0,1,2,3,4,...(cab.lk.n>5?[5]:[]),-1]:[1,1,-1,0],T=H?.60:.52,i=Math.floor(d.t/T);if(d.t<0)return;if(i>=L.length){this.demo=null;cab.set({rpm:0,v:0,gear:0,n:1,steer:0,thr:0,brk:0,boost:0},0,dt);return}
-    const g=L[i],f=i?L[i-1]:-1,p=clamp((d.t-i*T)/(T*.86),.001,1);if(i!==d.i){d.i=i;if(g>=0&&(H||g))Audio.shift(H?'manual':cab.lk.m==='seq'?'seq':'dct',H?1:g)}const st={rpm:0,v:0,boost:0,steer:0,thr:0,brk:0};if(H){if(g<0||f<0){st.gear=Math.max(g,0);st.from=0;st.n=g<0?1:0;if(f<0){st.gear=0;st.n=p<.35?1:0}}else{st.gear=g;st.from=f;st.shift=p<1?p:0;st.dir=1}}else{st.gear=0;st.n=g?0:1;st.dir=g;st.shift=g&&p<1?p:0}cab.set(st,0,dt);this.dirty=Math.max(this.dirty,1) }
+    const g=L[i],f=i?L[i-1]:-1,p=clamp((d.t-i*T)/(T*.86),.001,1);if(i!==d.i){d.i=i;if(g>=0&&(H||g))Audio.shift(H?'manual':cab.lk.m==='seq'?'seq':'dct',H?1:g,{shifter:'S_'+(this.cfg.shifter||'stock'),trans:H?'m6':this.cfg.trans,load:.15,d:.42,cross:H&&(Math.max(f,0)>>1)!==(Math.max(g,0)>>1)})}const st={rpm:0,v:0,boost:0,steer:0,thr:0,brk:0};if(H){if(g<0||f<0){st.gear=Math.max(g,0);st.from=0;st.n=g<0?1:0;if(f<0){st.gear=0;st.n=p<.35?1:0}}else{st.gear=g;st.from=f;st.shift=p<1?p:0;st.dir=1}}else{st.gear=0;st.n=g?0:1;st.dir=g;st.shift=g&&p<1?p:0}cab.set(st,0,dt);this.dirty=Math.max(this.dirty,1) }
   leaveSeat(){ if(!this.sitTo)return;this.sitTo=0;this.g.U?.sat?.(false) }
   wash(cfg){ this.wash_={t:0,d:cfg.dust||0,m:cfg.mud||0,k:cfg.dk|0} }
   clear(){ if(this.obj){this.scene.remove(this.obj);disposeCar(this.obj)}this.dirty=3;if(this.M){this.scene.remove(this.M.root);this.M.dispose();this.M=null}this.obj=null;this.upd=null;this.eng=null;this.car=null;this.hot='' }
   setCar(cfg){ const k=ckey(cfg);if(k===this.key){if(cfg.dust&&!this.wash_)this.car.userData.setDirt(cfg);return false}
     // the same car with another part: panels stay as they were
     const was=this.cfg?.body===cfg.body&&this.car?Object.fromEntries(Object.entries(this.car.userData.pan||{}).map(([n,p])=>[n,p.to])):null;if(!was){this.sit=this.sitTo=0}
-    this.clear();this.key=k;const c=this.car=this.obj=buildCar(cfg,{lights:0,spec:buildSpec(cfg),metric:this.g.set.metric});this.scene.add(c);c.userData.setDirt(cfg);this.cfg=cfg;if(was)for(const n in c.userData.pan){const p=c.userData.pan[n];if(was[n]){p.to=1;p.set(1);if(n==='H'||n==='K')this.bay()}}return true }
+    this.clear();this.key=k;const c=this.car=this.obj=buildCar(cfg,{lights:0,spec:buildSpec(cfg),metric:this.g.set.metric});this.scene.add(c);c.userData.setDirt(cfg);if(cfg.dmg)dentAll(c,cfg.dmg);this.cfg=cfg;if(was)for(const n in c.userData.pan){const p=c.userData.pan[n];if(was[n]){p.to=1;p.set(1);if(n==='H'||n==='K')this.bay()}}return true }
   machinery(){ if(this.M||!this.car)return;const s=buildSpec(this.cfg);this.M=new Machinery(this.cfg,this.car,s);this.M.flow.mesh.material.uniforms.h.value=this.g.H*1.7;this.scene.add(this.M.root);if(this.rig&&this.rk===this.key0)this.rig.set(s);else this.rig=new Rig(s);trimMech(filesCar(this.cfg)) }
   // mode: 'car' painted, 'inside' see-through with everything running, 'part' the part alone
   show(o){ const{cfg,mode='car',cat,id,cut,install}=o;const full=cat&&id&&cat!=='body'?{...cfg,[cat]:id}:cfg;
@@ -83,7 +84,7 @@ export class Stage{
     { const on=this.mode==='part'?.55:this.xr;for(const l of this.work||[]){const a=this.a+l.userData.a;l.intensity=l.userData.k*on;l.target.position.set(this.tx,this.ty,this.tz);l.position.set(this.tx+Math.sin(a)*4,this.ty+4.4,this.tz+Math.cos(a)*4)}if(!this.g.race)this.g.renderer.toneMappingExposure=(this.g.exp||.56)*(1+.42*on) }
     // the painted body is hoisted off the chassis, and set back down
     const t=this.xg;if(this.xr!==t){if(this.xr===0)this.wasBay=1;const sp=dt*(this.fast?1.0:1.25);this.xr=t>this.xr?Math.min(t,this.xr+sp):Math.max(t,this.xr-sp);if(this.xr===t)this.fast=0;this.dirty=2} const car=this.car;if(car){const u=car.userData,x=this.xr,q=x*x*(3-2*x);u.body.position.y=u.low+q*3.1;u.body.rotation.x=-.05*Math.sin(Math.PI*x);u.body.visible=x<1;
-      if(this.M){if(x>0){if(!this.M.root.visible||this.wasBay){this.M.root.visible=true;this.wasBay=0;this.bayG()}const st=Listen.on?Listen.lend(this.rig):this.rig.step(dt,this.inp);if(st.ev){st.ev=0;if(this.snd)Audio.shift(this.rig.s.tkind,st.gear>(this.pg||0)?1:-1);this.pg=st.gear}this.M.update(dt,st);u.wheels.forEach((w,i)=>{w.userData.spin.rotation.x=this.M.wh[i<2?0:1];if(i<2)w.rotation.y=st.steer*.42;const h=clamp(st.brk*Math.min(1,st.u/14)*1.2,0,1),e=w.userData.disc.emissive;e.r+=(h*1.5-e.r)*Math.min(1,dt*2.4);e.g+=(h*.30-e.g)*Math.min(1,dt*2.4)});
+      if(this.M){if(x>0){if(!this.M.root.visible||this.wasBay){this.M.root.visible=true;this.wasBay=0;this.bayG()}const st=Listen.on?Listen.lend(this.rig):this.rig.step(dt,this.inp);if(st.ev){st.ev=0;if(this.snd)Audio.change(this.rig.s,this.pg||0,st.gear,st.thr||.5);this.pg=st.gear}this.M.update(dt,st);u.wheels.forEach((w,i)=>{w.userData.spin.rotation.x=this.M.wh[i<2?0:1];if(i<2)w.rotation.y=st.steer*.42;const h=clamp(st.brk*Math.min(1,st.u/14)*1.2,0,1),e=w.userData.disc.emissive;e.r+=(h*1.5-e.r)*Math.min(1,dt*2.4);e.g+=(h*.30-e.g)*Math.min(1,dt*2.4)});
           const act=Listen.on?0:this.inp.thr||this.snd&&st.rpm>this.rig.s.idle*1.6;if(act&&!this.snd&&this.rig.s.E&&Audio.ctx){Audio.setVol(this.g.set.vol);Audio.space('garage');Audio.view('garage');this.snd=Audio.engine(this.rig.s);this.sk=this.key}if(this.snd){if(this.sk!==this.key||!act&&st.rpm<this.rig.s.idle*1.7&&(this.sq=(this.sq||0)+dt)>1.4){this.hush()}else{if(act)this.sq=0;Audio.drive(this.snd,{...st,slip:0,off:0,u:st.u*.35},dt)}}}
         else this.hush()} }
     else this.hush() }
@@ -104,6 +105,9 @@ export class Stage{
     const[l,t,r,b]=this.ins;const cw=Math.max(200,w-l-r),ch=Math.max(160,h-t-b);this.camera.aspect=cw/ch;this.fv=this.camera.fov=clamp(30*Math.max(1,1.30/this.camera.aspect),30,48);this.camera.setViewOffset(cw,ch,-l,-t,w,h);this.camera.updateProjectionMatrix();if(this.M)this.M.flow.mesh.material.uniforms.h.value=this.g.H*1.7 }
   // before the picture is drawn: shadows only when something moved, and the reflection in the floor
   pre(){ const r=this.g.renderer;r.shadowMap.autoUpdate=false;this.fr=(this.fr||0)+1;if(this.dirty>0||this.xr>0&&this.M&&(this.xr<1||this.M.inst.a||!(this.fr%3))){r.shadowMap.needsUpdate=true;if(this.dirty>0)this.dirty--}this.garage.mirror(this.scene,this.camera) }
+  rest(){ this.garage.rest();this.dirty=4 }
+  // after the graphics card lost everything
+  async relight(){ await this.garage.relight();this.scene.environment=this.garage.env;this.dirty=4 }
   leave(){ this.g.renderer.shadowMap.autoUpdate=true;this.g.renderer.shadowMap.needsUpdate=true;this.hush() }
 }
 // Small cut-out pictures of parts and cars for the menus, rendered one per frame and remembered.

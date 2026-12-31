@@ -12,7 +12,7 @@ export const Listen={
     const o=Audio.engine(s,0,1);if(!o)return;const P=this.plan(s,cat),T=P.reduce((a,p)=>a+p[0],0),st={rpm:0,thr:0,boost:0,gear:0,u:0,shiftT:0,slip:0,off:0,brk:0};this.on={o,s,P,T,t:0,k:-1,st,key,cat};this.last=performance.now();const loop=()=>{if(!this.on||this.on.o!==o)return;const n=performance.now(),dt=Math.min(.05,(n-this.last)/1000);this.last=n;this.step(dt);if(this.on)this.h=requestAnimationFrame(loop)};this.h=requestAnimationFrame(loop);this.change?.() },
   // how the engine moves at time t: used by the sound, by the machinery on screen and by the small display
   step(dt){ const R=this.on,s=R.s,q=R.st;R.t+=dt;let t=R.t,i=0;while(i<R.P.length&&t>R.P[i][0]){t-=R.P[i][0];i++}if(i>=R.P.length){this.stop();return}
-    const[d,name,k,g]=R.P[i],x=t/d,top=s.redline,lo=top*.42;if(i!==R.k){R.k=i;R.r0=q.rpm;R.name=name;if(k==='shift')Audio.shift(s.tkind,1)}
+    const[d,name,k,g]=R.P[i],x=t/d,top=s.redline,lo=top*.42;if(i!==R.k){R.k=i;R.r0=q.rpm;R.name=name;if(k==='shift')Audio.change(s,2,3,.9)}
     q.shiftT=0;if(k==='crank'){q.rpm=235;q.thr=0;q.gear=-1}else if(k==='idle'){q.gear=-1;q.thr=0;const from=Math.min(R.r0,s.idle*1.9);q.rpm=s.idle+(from-s.idle)*Math.exp(-t*3.2)}
     else if(k==='blip'){const up=.20+.05*Math.min(2,s.E.cyl/8);q.thr=t<up?1:0;const pk=top*.62;q.rpm=t<up?R.r0+(pk-R.r0)*ss(0,1,t/up):s.idle+(pk-s.idle)*Math.exp(-(t-up)*4.2)}
     else if(k==='pull'){q.gear=g;q.thr=1;const a=g?R.r0:Math.max(R.r0,s.idle*1.3);q.rpm=a+(top-a)*(1-Math.pow(1-x,g?1.25:1.12));q.u=(q.rpm/top)*(14+g*13)}
