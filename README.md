@@ -14,3 +14,6 @@ It needs a browser with WebGL 2 and an internet connection (Three.js loads from 
 - Tree shapes grown with ez-tree by Daniel Greenheck (MIT)
 - Three.js (MIT)
 - Archivo font (SIL Open Font License, see `assets/fonts/archivo-license.txt`)
+
+## License
+MIT, see [LICENSE](LICENSE). Third-party material listed under Credits keeps its own license.
