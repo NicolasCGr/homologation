@@ -26,7 +26,7 @@ export function buildSpec(cfg){
   s.h=B.cgh-su.low*.8; s.wb=B.g.wb; s.track=B.g.W-.24;
   s.r=B.g.r;
   s.uns=wh.uns;
-  s.Iz=s.mass*(B.layout==='MR'?.155:.185)*s.wb*s.wb*1.05;
+  s.Iz=s.mass*(B.layout==='MR'?.155:.185)*s.wb*s.wb*1.05*(B.iz||1);
   // ---- engine ----
   const N=[],NA=[],TB=[],BO=[]; s.idle=850; s.step=100;
   if(E){
@@ -71,6 +71,8 @@ export function buildSpec(cfg){
       const back=ch.kind==='turbo'||ch.kind==='twin'?.965:1;
       let na=tq0*back, tb=tq0*dens-q;
       if(r>rev) { const c=clamp(1-(r-rev)/250,0,1); na*=c; tb*=c; }
+      // a motor on the crankshaft adds the same torque with or without boost, until it runs out of power
+      if(E.em){ const c=r>rev?clamp(1-(r-rev)/250,0,1):1, m=Math.min(E.em.nm,E.em.kw*1000/(Math.max(r,200)*Math.PI/30))*c; na+=m; tb+=m; }
       N.push(r);NA.push(na);TB.push(Math.max(na*.9,tb));BO.push(psi);
       maxPsi=Math.max(maxPsi,psi); maxBar=Math.max(maxBar,bmep*dens);
     }
@@ -99,7 +101,7 @@ export function buildSpec(cfg){
   } else { s.hp=0;s.tq=0;s.redline=7000;s.cap=0;s.maxPsi=0;s.tau=.1;s.nos=0;s.nosSec=0;s.cool=240;s.crankTq=0;s.kind='na';s.loud=.6; }
   s.curve={N,NA,TB,BO};
   // ---- drivetrain ----
-  if(tr){ s.gears=tr.r; s.fd=tr.fd*(1+(T.fd||0)*.35); s.shift=(tr.shift-(cl.resp||0)*(tr.kind==='manual'?1:0))*(tr.kind==='manual'?p('shifter').sh||1:1); s.eff=tr.eff-(dr.loss||0)-(fl.loss||0); s.tkind=tr.kind; } else { s.gears=[3,2,1.4,1,.8]; s.fd=3.7; s.shift=.4; s.eff=.9; s.tkind='manual'; }
+  if(tr){ s.gears=tr.r; s.fd=tr.fd*(B.fdk||1)*(1+(T.fd||0)*.35); s.shift=(tr.shift-(cl.resp||0)*(tr.kind==='manual'?1:0))*(tr.kind==='manual'?p('shifter').sh||1:1); s.eff=tr.eff-(dr.loss||0)-(fl.loss||0); s.tkind=tr.kind; } else { s.gears=[3,2,1.4,1,.8]; s.fd=3.7; s.shift=.4; s.eff=.9; s.tkind='manual'; }
   s.awd=dr.awd||B.awd||0; s.driveF=B.layout==='FF'?1-dr.awd:s.awd; // share of torque at the front
   s.lock=df.lock; s.launch=ecu.launch?1:0;
   s.turn=1+(df.turn||0)+(dr.turn||0)+(p('steer').rws?.05:0);
@@ -107,7 +109,7 @@ export function buildSpec(cfg){
   // ---- tires ----
   const w=wh.w, twF=B.tw[0]*w, twR=B.tw[1]*w;
   s.twF=Math.round(twF/5)*5; s.twR=Math.round(twR/5)*5;
-  s.mu=ti.mu*su.grip; s.wetK=ti.wet; s.looseK=ti.loose??.8; s.iceK=ti.ice??.8; s.smoke=ti.smoke||1; s.pk=ti.pk*Math.PI/180; s.tread=ti.tread;
+  s.mu=ti.mu*su.grip*(B.gr||1); s.wetK=Math.min(1,ti.wet+(B.loose||0)); s.looseK=Math.min(1,(ti.loose??.8)+(B.loose||0)*.6); s.iceK=ti.ice??.8; s.smoke=ti.smoke||1; s.pk=ti.pk*Math.PI/180; s.tread=ti.tread;
   s.FrefF=twF*15; s.FrefR=twR*15;
   const st=p('steer'); s.lockA=st.lockA||0; s.hb=st.hb||0; s.rws=st.rws||0; s.resp=(st.resp2||1)*(1+(p('swheel').hand||0))*su.resp*(1+.12*(1-wh.uns)); s.roll=su.roll; s.bump=su.bump?1:0;
   // ---- brakes / aero ----

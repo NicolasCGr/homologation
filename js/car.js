@@ -17,6 +17,8 @@ export const carInfo=id=>(packNow(url(id,0))||packNow(url(id,1)))?.info||null;
 export const loadDriver=()=>loadPack('assets/driver.png');
 const GEO=new Map();   // joined geometry per car and level, shared by every copy
 const shared=(k,f)=>{let g=GEO.get(k);if(!g){g=f();for(const q of g.values?g.values():[g])q.userData.keep=1;GEO.set(k,g)}return g};
+// one side of a door. A piece that was not mirrored (the frame of a canopy) hangs on the left one as a whole
+const sided=(L,s)=>L.filter(z=>z.mir||s>0).map(z=>z.mir?{...z,geo:half(z.geo,s>0)}:z);
 const plates=new Map();
 const plateMat=t=>{let m=plates.get(t);if(!m){m=shade(new THREE.MeshStandardMaterial({map:plateTex(t),roughness:.42}));m.userData.stay=1;plates.set(t,m);if(plates.size>24){const k=plates.keys().next().value;plates.get(k).map.dispose();plates.get(k).dispose();plates.delete(k)}}return m};
 const nums=new Map();
@@ -55,10 +57,11 @@ export function buildCar(cfg,opt={}){
   {const L=grp(String(lo)),w=DU.uWp&&L.find(m=>m.name==='glassF');if(w){const g=w.geometry;g.boundingBox||g.computeBoundingBox();const b=g.boundingBox,h=b.max.y-b.min.y;DU.uWp.value.set(.30,b.min.y+h*.10,Math.hypot(h,b.max.z-b.min.z)/Math.max(.05,h)*.92,.62)}}
   // panels on hinges. H hood, K trunk or engine cover, D and E doors (left and right on their own)
   const pan={},O=I.open||{};if(!lo)for(const k of['H','K','D','E']){if(!pk.groups.includes(k))continue;const h=O[k];for(const s of k==='D'||k==='E'?[1,-1]:[0]){const piv=new THREE.Group(),q=new THREE.Group(),m=s<0?-1:1;if(h){piv.position.set(h.p[0]*m,h.p[1],h.p[2]);q.position.set(-h.p[0]*m,-h.p[1],-h.p[2])}piv.add(q);body.add(piv);const n=k+(s?(s>0?'l':'r'):'');
-      add(shared(cfg.body+'/'+n,()=>joined(s?pk.get(k).map(z=>({...z,geo:half(z.geo,s>0)})):pk.get(k))),q);if(s){const ci=packNow(`assets/car/${cfg.body}-i.png`);if(ci?.groups.includes(k+'I'))q.userData.card=()=>shared(cfg.body+'/'+n+'I',()=>joined(ci.get(k+'I').map(z=>({...z,geo:half(z.geo,s>0)}))))}
-      const ax=h?new THREE.Vector3(h.a[0],h.a[1]*m,h.a[2]*m).normalize():new THREE.Vector3(1,0,0);pan[n]={g:piv,q,ax,r:h?h.r:0,v:0,to:0,k,s,set(v){this.v=v;piv.quaternion.setFromAxisAngle(ax,this.r*v)}};q.traverse(o=>{o.userData.panel=n})}}
+      add(shared(cfg.body+'/'+n,()=>joined(s?sided(pk.get(k),s):pk.get(k))),q);if(s){const ci=packNow(`assets/car/${cfg.body}-i.png`);if(ci?.groups.includes(k+'I'))q.userData.card=()=>shared(cfg.body+'/'+n+'I',()=>joined(sided(ci.get(k+'I'),s)))}
+      const ax=h?new THREE.Vector3(h.a[0],h.a[1]*m,h.a[2]*m).normalize():new THREE.Vector3(1,0,0);pan[n]={g:piv,q,ax,r:h?h.r:0,v:0,to:0,k,s,both:!!h?.both,set(v){this.v=v;piv.quaternion.setFromAxisAngle(ax,this.r*v)}};q.traverse(o=>{o.userData.panel=n})}}
   // bolt-ons
-  const AF={lip:'F_lip',split:'F_split',race:'F_race'}[cfg.aeroF],FL={flat:'L_flat',diff:'L_diff',diffuser:'L_diff',tunnel:'L_tunnel',fan:'L_flat'}[cfg.floor];if(AF)grp(AF);if(FL)grp(FL);if(cfg.floor==='fan'){const add=()=>{const T=I.tips?.[0],k=clamp((I.W-.22)/.80,.66,1),q=new THREE.Group();q.scale.setScalar(k);q.position.set(0,.155+.15*k,-I.hl+.115);piece(FAN,'house',{to:q});G.userData.fans=[];for(const s of[-1,1]){const f=piece(FAN,'fan');f.position.x=s*.190;q.add(f);G.userData.fans.push(f)}body.add(q)};G.userData.fans=[];ready([FAN])?add():load([FAN]).then(add)}
+  const AF={lip:'F_lip',split:'F_split',race:'F_race'}[cfg.aeroF],FL={flat:'L_flat',diff:'L_diff',diffuser:'L_diff',tunnel:'L_tunnel',fan:'L_flat'}[cfg.floor];if(AF)grp(AF);if(FL&&!(B.concept&&cfg.floor===B.cab.floor))grp(FL);   // a concept car wears its own floor
+  if(cfg.floor==='fan'){const add=()=>{const T=I.tips?.[0],k=clamp((I.W-.22)/.80,.66,1),q=new THREE.Group();q.scale.setScalar(k);q.position.set(0,.155+.15*k,-I.hl+.115);piece(FAN,'house',{to:q});G.userData.fans=[];for(const s of[-1,1]){const f=piece(FAN,'fan');f.position.x=s*.190;q.add(f);G.userData.fans.push(f)}body.add(q)};G.userData.fans=[];ready([FAN])?add():load([FAN]).then(add)}
   const ar=cfg.aeroR,back=[];if(ar==='duck')back.push(...grp('R_duck'));let wing=null;
   if(ar==='wing'||ar==='gt'||ar==='active'){wing=new THREE.Group();const p=I['R_'+ar]||[1,-1];wing.position.set(0,p[0],p[1]);grp('R_'+ar,wing);body.add(wing);back.push(...grp('R_'+ar+'S'),wing);wing.rotation.x=-(.05+.20*(cfg.tune?.wr??.6))}else grp('wing');
   // a spoiler that stands on the lid opens with it

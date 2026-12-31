@@ -21,6 +21,7 @@ const PEDAL={Pg:.24,Pb:.15,Pc:.34};
 const STICK={S_short:['T_short','K_low'],S_wood:['T_wood','K_slim'],S_tall:['T_tall','','S_tall'],S_pistol:['T_pistol','','S_pistol']};
 export const leverOf=cfg=>{ const t=cfg.trans?part('trans',cfg.trans):{kind:'manual',n:6},m=t.kind==='manual'?'man':t.kind==='seq'?'seq':'auto',k=part('shifter',cfg.shifter).kind,icon=m==='man'?(t.n<6?'I_5':'I_6'):'I_s',n=t.n||6;
   if(k==='S_gate')return {m,n,k,T:'T_gate',S:m==='man'?(n<6?'S_gate5':'S_gate6'):m==='seq'?'S_gateS':'S_gateA',hand:1};
+  if(k==='S_link')return {m,n,k,T:'T_link',S:'S_link',icon,hand:1};
   if(k!=='S_stock'){const[T,K,S]=STICK[k];return {m,n,k,T,K,S,icon,hand:1}}
   return m==='man'?{m,n,k,T:'T_stock',K:'K_tall',icon,hand:1}:m==='seq'?{m,n,k,T:'T_seq',S:'S_seq',hand:1}:{m,n,k,T:'T_auto',S:'S_auto',hand:0} };
 // where the hand finds each gear of an H pattern: sideways, forwards
@@ -32,7 +33,7 @@ export class Cabin{
   constructor(cfg,car,o={}){ const u=car.userData,I=this.I=u.I.in,A=this.A=packNow(PK);this.cfg=cfg;this.o=o;this.car=car;this.id=cfg.body;const root=this.root=new THREE.Group();root.name='cabin';u.body.add(root);this.U=cabinLight(I,!!BODY[cfg.body].open);const U=this.U;root.updateMatrixWorld=function(f){THREE.Object3D.prototype.updateMatrixWorld.call(this,f);U.uCab.value.copy(this.matrixWorld).invert()};this.LM={};this.M=cabinMats(cfg);this.T={};this.pick=[];this.t=0;this.ang=0;const N=A.info.opt;
     const bare=cfg.trim==='race',strip=/^s[1234]$/.test(cfg.weight);
     const add=(geos,to,cat)=>{for(const[k,g]of geos){if(this.M.hidden?.has(k))continue;const m=new THREE.Mesh(g,this.mt(k));m.name=k;m.receiveShadow=!/^(icons|stitch|screen|gauge|rvm|leds|glass)/.test(k);m.castShadow=!!o.cast&&/^(seat|dash|leather|suede|carbon|shell|trimB|wheelB|wood)/.test(k);if(/^(stitch|icons)/.test(k))m.renderOrder=1;m.userData.cat=cat;to.add(m);if(cat)this.pick.push(m)}return to},G=(to=root)=>{const g=new THREE.Group();to.add(g);return g};this.add=add;
-    const gk=this.gk=part('gauges',cfg.gauges).kind,s=o.spec||{redline:7000,vmax:60,idle:850};this.cl=new Cluster(gk,N[gk],{redline:s.redline||7000,vmax:o.vmax||s.vmax||62,metric:o.metric,idle:s.idle||850,turbo:cfg.induction!=='na'});this.T.gauge=this.cl.t;
+    const gk=this.gk=part('gauges',cfg.gauges).kind,s=o.spec||{redline:7000,vmax:60,idle:850};this.cl=new Cluster(gk,N[gk],{redline:s.redline||7000,vmax:o.vmax||s.vmax||62,metric:o.metric,idle:s.idle||850,turbo:cfg.induction!=='na',glow:BODY[cfg.body].glow});this.T.gauge=this.cl.t;
     add(inGeo(cfg.body,'I'),root,'trim');const B=packNow(iurl(cfg.body));if(B.groups.includes('RS')&&!bare&&!strip)add(inGeo(cfg.body,'RS'),root,'trim');if(B.groups.includes('B3')&&cfg.belts!=='six')add(inGeo(cfg.body,'B3'),root,'belts');
     this.ped={};for(const[k,p]of I.ped){if(!B.groups.includes(k))continue;const g=G();g.position.set(...p);const q=G(g);q.position.set(-p[0],-p[1],-p[2]);add(inGeo(cfg.body,k),q);this.ped[k]=g}
     const kind=cfg.trans?part('trans',cfg.trans).kind:'manual';if(kind!=='manual'&&kind!=='seq'&&this.ped.Pc)this.ped.Pc.visible=false;this.kind=kind;
@@ -44,12 +45,15 @@ export class Cabin{
     // dials
     const ga=place(G(),I.ga);add(optGeo(gk),ga,'gauges');this.nd=[];
     for(const d of N[gk].d||[]){const[x,y,R,k]=d,g=G(ga);g.position.set(x,y,R>.03?.0045:.0022);const n=new THREE.Mesh(needle(R),needleMat());n.name='needle';g.add(n);this.nd.push([g,k])}
+    // wheels that turn: the open works on the dash, and those in the clockwork dials
+    this.wh=[];for(const q of I.gears||[]){if(!B.groups.includes(q.k))continue;const g=place(G(),q.f),t=G(g),b=G(t);b.matrixAutoUpdate=false;b.matrix.copy(fr(q.f)).invert();add(inGeo(cfg.body,q.k),b,'trim');this.wh.push([t,q.w])}
+    for(const q of N[gk].gears||[]){const g=G(ga);g.position.set(...q.p);const t=G(g);add(optGeo(q.k),t,'gauges');this.wh.push([t,q.w])}
     // seats
     const seat=part('seats',cfg.seats).kind;this.seats=I.seats.map((p,i)=>{const g=G();g.position.set(...p);g.rotation.x=-(I.rec-.40);add(optGeo(seat),g,'seats');if(cfg.belts==='six')add(optGeo(seat==='C_carbon'?'B_harnessC':'B_harness'),g,'belts');return g});
     this.leds=this.T.leds?this.L:null;this.set({rpm:s.idle||850,v:0,gear:0,n:1,boost:0,steer:0,thr:0,brk:0},1) }
   // materials that belong to this one cabin
   mt(k){ return this.LM[k]||(this.LM[k]=/^(gauge|wscreen|leds|screenW?|screenP|clock|smallg|radio|rvm|glass.*|icons)$/.test(k)?this.mt0(k):inCabin(this.mt0(k),this.U)) }
-  mt0(k){ if(this.M[k])return this.M[k];const lit=(t,e=1)=>{const m=new THREE.MeshStandardMaterial({color:'#050607',roughness:.16,emissive:'#ffffff',emissiveMap:t,emissiveIntensity:e});return m};let m;
+  mt0(k){ if(k==='glow')return new THREE.MeshStandardMaterial({color:'#101214',roughness:.4,emissive:BODY[this.id].glow||'#8fd8ff',emissiveIntensity:2.1});if(this.M[k])return this.M[k];const lit=(t,e=1)=>{const m=new THREE.MeshStandardMaterial({color:'#050607',roughness:.16,emissive:'#ffffff',emissiveMap:t,emissiveIntensity:e});return m};let m;
     if(k==='gauge'){m=new THREE.MeshStandardMaterial({map:this.T.gauge,roughness:.45,emissive:'#ffffff',emissiveMap:this.T.gauge,emissiveIntensity:this.cl.live?.95:.42})}
     else if(k==='wscreen'){this.wc=this.wc||new Cluster('G_race',{live:1,w:.290,h:.112*1.52},{...this.cl.o});this.wc.c.height;m=lit(this.wc.t,.95)}
     else if(k==='leds'){this.L=new Leds();this.T.leds=this.L.t;m=new THREE.MeshStandardMaterial({color:'#0a0b0c',roughness:.2,emissive:'#ffffff',emissiveMap:this.L.t,emissiveIntensity:2.4})}
@@ -65,6 +69,7 @@ export class Cabin{
     for(const[q,v]of[['Pg',st.thr],['Pb',st.brk],['Pc',st.clu||0]]){const g=this.ped[q];if(g){g.userData.v=(g.userData.v||0)+((v||0)-(g.userData.v||0))*k;g.rotation.x=-PEDAL[q]*g.userData.v}}
     if(this.hbl){const h=this.hyd?0:st.hb||0;this.hbl.rotation.x+=((h*this.hbl.userData.r)-this.hbl.rotation.x)*k}if(this.hbh)this.hbh.rotation.x+=((st.hb||0)*this.hbh.userData.r-this.hbh.rotation.x)*k;
     this.gearpos(st,dt);const o=this.cl.o,A=(225-270*0)*PI/180,sw=270*PI/180;for(const[g,q]of this.nd){let f=q==='rpm'?st.rpm/(this.cl.rmax*1000):q==='mph'?st.v*(o.metric?3.6:2.23694)/this.cl.vmax:q==='boost'?(o.turbo?(st.boost||0)/30:.35+.5*st.rpm/o.redline):q==='temp'?.28+.30*(st.temp??.6):.72;f=clamp(f,-.02,1.03);const a=A-sw*f;g.rotation.z+=(a-g.rotation.z)*(snap?1:Math.min(1,dt*22))}
+    if(this.wh.length){const a=this.wa=((this.wa||0)+dt*(st.rpm||0)*.0011)%(PI*2e4),b=this.wb=(this.wb||0)+dt;for(const[t,w]of this.wh)t.rotation.z=w==='swing'?2.1*Math.sin(b*15):a*w}
     this.t+=dt;const every=this.cl.live?.05:.08;if(snap||this.t>every){this.t=0;this.cl.draw(st);if(this.wc)this.wc.draw(st);if(this.scr&&st.map&&(this.sn=(this.sn||0)+1)%6===0)this.scr.track(st.map,st)}
     if(this.L){const r=st.rpm/o.redline;this.L.set(clamp((r-.62)/.33,0,1),r>.972&&(performance.now()/60&1))} }
   // The lever. st.shift runs 0 -> 1 during a change, st.from and st.gear are the gears.
@@ -93,5 +98,5 @@ function needleMat(){if(!nM){nM=new THREE.MeshBasicMaterial({vertexColors:true,s
 // one part of the cabin on its own, for its picture in the shop
 export function cabinPart(cat,id,cfg){ const A=packNow(PK);if(!A)return null;const q={...cfg,[cat]:id},M=cabinMats(cat==='trim'?{...cfg,trim:id}:q),p=part(cat,id),G=new THREE.Group(),own_=[];const T={};const get=k=>{if(M[k])return M[k];if(k==='gauge'){const c=new Cluster(p.kind,A.info.opt[p.kind],{redline:8000,vmax:70,metric:0,idle:900,turbo:1});c.draw({rpm:5200,v:38,gear:2,boost:12,temp:.6,lap:71.42,best:70.98,delta:-.21});T.g=c;const m=new THREE.MeshStandardMaterial({map:c.t,emissive:'#fff',emissiveMap:c.t,emissiveIntensity:.6,roughness:.5});own_.push(m);return M[k]=m}if(k==='leds'){const L=new Leds();L.set(.8);const m=new THREE.MeshStandardMaterial({color:'#0a0b0c',emissive:'#fff',emissiveMap:L.t,emissiveIntensity:2});own_.push(m);return M[k]=m}if(k==='wscreen'){const m=new THREE.MeshStandardMaterial({color:'#071016',emissive:'#1b5a7a',emissiveIntensity:.7});own_.push(m);return M[k]=m}return mat(k)};
   const add=(k,to=G)=>{for(const[n,g]of optGeo(k)){const m=new THREE.Mesh(g,get(n));m.name=n;to.add(m)}};let v='seat';
-  if(cat==='seats')add(p.kind);else if(cat==='trim')add('C_gt');else if(cat==='belts'){add(id==='six'?'C_bucket':'C_comfort');if(id==='six')add('B_harness')}else if(cat==='swheel'){add(p.kind);v='wheel'}else if(cat==='gauges'){add(p.kind);v='gauge'}else if(cat==='shifter'){const L=leverOf(q);tipLever(makeLever(G,L,A.info.opt,add),0,0);v='lever'}
+  if(cat==='seats')add(p.kind);else if(cat==='trim')add('C_gt');else if(cat==='belts'){add(id==='six'?'C_bucket':'C_comfort');if(id==='six')add('B_harness')}else if(cat==='swheel'){add(p.kind);v='wheel'}else if(cat==='gauges'){add(p.kind);for(const q of A.info.opt[p.kind].gears||[]){const g=new THREE.Group();g.position.set(...q.p);G.add(g);add(q.k,g)}v='gauge'}else if(cat==='shifter'){const L=leverOf(q);tipLever(makeLever(G,L,A.info.opt,add),0,0);v='lever'}
   G.userData={view:v,free(){for(const k in M){const m=M[k];if(m?.isMaterial&&!m.userData.shared)m.dispose()}T.g?.t.dispose()}};return G }

@@ -1,6 +1,6 @@
 # Homologation
 
-A 3D car-building, racing and drifting game that runs in the browser. Pick a body, engine and parts on a budget, then race, drift and take on challenges.
+A 3D car-building, racing and drifting game that runs in the browser. Pick a body, engine and parts on a budget, or save up for one of seven concept cars, then race, drift and take on challenges.
 
 The site is plain HTML, CSS and JavaScript, so there is nothing to build. To play it on your own computer, run this in the folder and open http://localhost:8000:
 

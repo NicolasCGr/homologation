@@ -50,7 +50,7 @@ export function centri(){const g=piece('part/cent','body'),w=piece('part/cent','
 // ---- valve gear seen through the cutaway ----
 const LOBE=(()=>{let g;const base=.0155,lift=.0098;const h=d=>lift*Math.pow(Math.max(0,Math.cos(Math.min(PI/2,d*1.24))),1.5);return{base,lift,h,geo(){if(g)return g;const s=new THREE.Shape();for(let i=0;i<=64;i++){const a=i/64*2*PI,d=Math.abs(Math.atan2(Math.sin(a),Math.cos(a))),r=base+h(d);i?s.lineTo(Math.sin(a)*r,Math.cos(a)*r):s.moveTo(0,r)}g=new THREE.ExtrudeGeometry(s,{depth:.0135,bevelEnabled:true,bevelSize:.0008,bevelThickness:.0008,bevelSegments:1,curveSegments:4});g.translate(0,0,-.00675);lit(g);g.userData.keep=1;return g}}})();
 const LV={stock:{},forged:{piston:'machined',rod:'gear'},billet:{piston:'billet',rod:'gear',crank:'gear'},ti:{piston:'machined',rod:'tiheat',crank:'gear'}};
-const PLEN={v3b:'paint',v4b:'headalu',v4c:'cfiber',v5b:'headalu',v6c:'castalu',v6e:'cfiber',v8b:'headalu',v8d:'cfiber',v8e:'castalu',v10a:'cfiber',v10c:'cfiber',v12a:'polished',v12b:'paint',v12c:'cfiber',v14a:'paint',v16a:'polished',v16b:'cfiber',v16c:'headalu'};
+const PLEN={v3b:'paint',v4b:'headalu',v4c:'cfiber',v5b:'headalu',v6c:'castalu',v6e:'cfiber',v8b:'headalu',v8d:'cfiber',v8e:'castalu',v10a:'cfiber',v10c:'cfiber',v12a:'polished',v12b:'paint',v12c:'cfiber',v14a:'paint',v16a:'polished',v16b:'cfiber',v16c:'headalu',c_lacuna:'headalu',c_mobula:'castalu',c_scalene:'cfiber',c_syzygy:'cfiber',c_parhelion:'paint',c_aphelion:'cfiber',c_orrery:'polished'};
 // ------------- complete engine -------------
 export function buildEngine(E,cfg={},opt={}){
   const F='eng/'+E.id,I=info(F),G=new THREE.Group(),shell=new THREE.Group(),inner=new THREE.Group(),solid=new THREE.Group(),cutG=new THREE.Group();G.add(shell,inner);shell.add(solid,cutG);
@@ -61,6 +61,8 @@ export function buildEngine(E,cfg={},opt={}){
   const bw=narrow?bore*1.75:bore+.034,hh=ohv?.085:.112,cw=st*1.75+.05,top=deck+hh;
   const paint=own('cover');paint.color.set(E.color);const as={cover:paint};
   piece(F,'base',{to:shell,as});piece(F,'solid',{to:solid,as});piece(F,'cut',{to:cutG,as});cutG.visible=false;
+  // what only this one engine has: a motor on its tail, fins, or a train of open gears that turns with the crank
+  const train=[];if(packNow(U(F)).groups.includes('SIG'))piece(F,'SIG',{to:shell});for(const[k,x,y,w]of I.sig||[]){const g=new THREE.Group();g.position.set(x,y,0);piece(F,k,{to:g});shell.add(g);train.push([g,w])}
   // breathing
   const gI=new THREE.Group(),gX=new THREE.Group(),gB=new THREE.Group(),X0=new THREE.Group(),an={turbo:[],port:[]},spin=[];shell.add(gI,gX,gB);gX.add(X0);
   const vTop=narrow?deck*.86:Math.cos(half)*(deck+hh*.5),ind=cfg.induction?part('induction',cfg.induction):{kind:'na',id:'na'},pd=ind.kind==='pd'||ind.kind==='twin',itb=cfg.intake==='itb'&&!pd,hv=E.bank>=100;
@@ -97,7 +99,7 @@ export function buildEngine(E,cfg={},opt={}){
   const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),q2=new THREE.Quaternion(),ax=V(0,0,1),one=V(1,1,1),sc=V(1,1,1);let th=0;
   const vc=top-.004,vL=ohv?.084:vc-LOBE.base-.0004-(deck+.006),camU=nI?0:-bw*.262,uh=C.uh,tilt=nI?0:Math.atan2(camU-uh,vL);
   const setA=(L,i)=>{for(const m of L)m.setMatrixAt(i,m4)};
-  const update=(dt,rpmVis=70)=>{ th+=dt*rpmVis*PI/30;crank.rotation.z=-th;const deg=((th*180/PI)%720+720)%720;
+  const update=(dt,rpmVis=70)=>{ th+=dt*rpmVis*PI/30;crank.rotation.z=-th;for(const[g,w]of train)g.rotation.z=-th*w;const deg=((th*180/PI)%720+720)%720;
     cyls.forEach((c,i)=>{const a=th+c.a,x=Math.sin(a)*st/2,y=Math.cos(a)*st/2,ux=Math.sin(c.b),uy=Math.cos(c.b),d2=x*ux+y*uy,c2=x*uy-y*ux,s=d2+Math.sqrt(rodL*rodL-c2*c2),X=ux*s,Y=uy*s;
       q.setFromAxisAngle(ax,-c.b);m4.compose(V(X,Y,c.z),q,one);setA(PM,i);q.setFromAxisAngle(ax,Math.atan2(-(X-x),Y-y));m4.compose(V(x,y,c.z),q,one);setA(RM,i);
       const ph=((deg-c.f)%720+720)%720,F0=ph<150?Math.exp(-ph/38):0;fl[i][0].material.opacity=F0*.95;fl[i][1].material.opacity=F0*.45 });

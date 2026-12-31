@@ -1,5 +1,6 @@
 // Opponents. Each drives a car built from the same catalog the player shops in.
 import {newCfg,BODY,PARTS,part,fits,sanitize} from './parts.js';
+import {BODIES} from './bodies.js';
 import {buildSpec} from './perf.js';
 import {lapSim} from './lapsim.js';
 import {getTrack} from './track.js';
@@ -52,14 +53,16 @@ export const LEVELS=[{name:'Relaxed',note:'Everyday cars, easygoing drivers. Pay
 const SHOP=[{tires:'uhp',brakes:'pads'},{exhaust:'cat',intake:'cai'},{cams:'street',ecu:'flash',wheels:'cast'},{susp:'spring',aeroF:'lip'},{tires:'t200',trans:'m6'},{induction:'t1',intercooler:'top',clutch:'s1'},{susp:'coil',diff:'helical',weight:'s1'},{tires:'semi',brakes:'bbk4'},{exhaust:'head',cooling:'alu',wheels:'mesh'},{aeroF:'split',aeroR:'duck',steer:'quick'},{induction:'t2',intercooler:'front',internals:'forged',clutch:'s3'},{weight:'s2',diff:'clutch',cooling:'oil'},{aeroR:'wing',floor:'flat',fuel:'100'},{tires:'slick',ecu:'stand'},{susp:'adapt',wheels:'forged',brakes:'bbk6'},{fuel:'e85',exhaust:'race',cams:'race',clutch:'twin'},{trans:'s6',aeroF:'race',aeroR:'gt',floor:'diff',cooling:'endur'},{weight:'s3',susp:'push',diff:'ediff',wheels:'center',brakes:'ccb'},{tires:'quali',brakes:'cc',steer:'rws',floor:'tunnel',trans:'s8',intake:'ram'},{exhaust:'ti',internals:'billet',fuel:'meth',diff:'hydra',clutch:'quad',cooling:'hyper',intercooler:'race'},{trans:'z8',floor:'fan',weight:'s4',wheels:'cf',cooling:'apex',intercooler:'ice'}];
 const rank=(c,id)=>PARTS[c].findIndex(p=>p.id===id),FAM={turbo:/^(t|qt)/,na:/^na$/};
 // the car of rival i after n steps through the shop
-function upgraded(track,i,n){ const c=rivalCfg(track,i);for(let k=0;k<n;k++){const boosted=c.induction!=='na'&&!FAM.turbo.test(c.induction);for(const s in SHOP[k]){const id=SHOP[k][s];if(s==='tires'&&c.tires==='wet'||s==='induction'&&boosted||s==='intercooler'&&c.induction==='na'||rank(s,id)<=rank(s,c[s]))continue;const old=c[s];c[s]=id;if(fits(c,s,part(s,id)))c[s]=old}}sanitize(c);return c }
+function upgraded(track,i,n,own){ const c=own||rivalCfg(track,i);for(let k=0;k<n;k++){const boosted=c.induction!=='na'&&!FAM.turbo.test(c.induction);for(const s in SHOP[k]){const id=SHOP[k][s];if(s==='tires'&&c.tires==='wet'||s==='induction'&&boosted||s==='intercooler'&&c.induction==='na'||rank(s,id)<=rank(s,c[s]))continue;const old=c[s];c[s]=id;if(fits(c,s,part(s,id)))c[s]=old}}sanitize(c);return c }
 const MEMO={};
-const known=(def,key,make)=>{const k=def.id+key;if(!MEMO[k]){const cfg=make(),spec=buildSpec(cfg);MEMO[k]={cfg,spec,prof:lapSim(getTrack(def),spec)}}return MEMO[k]};
+const known=(def,key,make)=>{const k=def.id+key;if(!MEMO[k]){const cfg=make(),spec=buildSpec(cfg);cfg.coat=1;/* rivals paint their carbon, so you can tell them apart */MEMO[k]={cfg,spec,prof:lapSim(getTrack(def),spec)}}return MEMO[k]};
 const step=(def,i,n)=>known(def,' '+i+' '+n,()=>upgraded(def.id,i,n));
 // the car that rival i brings when the wanted ideal lap is t. If the shop is not enough, a car from one of the later fields
-const ORDER=Object.keys(FIELD);
+const ORDER=Object.keys(FIELD);const SHOW=BODIES.filter(b=>b.concept).map(b=>b.id);
 function bring(def,i,t){ let a=step(def,i,0);for(let n=1;n<=SHOP.length&&a.prof.time>t;n++){const b=step(def,i,n);if(b.prof.time<a.prof.time)a=Math.abs(b.prof.time-t)<Math.abs(a.prof.time-t)||b.prof.time>t?b:a;if(b.prof.time<=t)break}
   if(a.prof.time>t*1.012){for(let q=ORDER.indexOf(def.id)+1;q<ORDER.length&&a.prof.time>t*1.012;q++){const o=ORDER[q],j=i%FIELD[o].length;for(const n of [0,6,12,SHOP.length]){const b=known(def,` ${o} ${j} ${n}`,()=>{const c=upgraded(o,j,n);if(def.wet>.5)c.tires='wet';else if(c.tires==='wet')c.tires='slick';const f=rivalCfg(def.id,i);return {...c,color:f.color,color2:f.color2,paint:f.paint,livery:f.livery,number:f.number}});if(b.prof.time<a.prof.time&&(b.prof.time>=t*.985||a.prof.time>t*1.05))a=b;if(b.prof.time<=t)break}}}
+  // nobody in the usual fields is quick enough: then a rival turns up in a concept car as well
+  if(a.prof.time>t*1.02)for(let q=0;q<SHOW.length&&a.prof.time>t*1.012;q++){const o=SHOW[(i*3+q+def.n)%SHOW.length];for(const n of [0,13,18,SHOP.length]){const b=known(def,` ${o} ${n}`,()=>{const c=newCfg(o);c.livery=0;if(def.wet>.5)c.tires='wet';upgraded(def.id,i,n,c);return {...c,number:11+((i*17+def.n*7)%83)}});if(b.prof.time<a.prof.time&&(b.prof.time>=t*.985||a.prof.time>t*1.05))a=b;if(b.prof.time<=t)break}}
   return a }
 // form: a small shift that follows your results, in shares of the ideal lap. me: the car you bring
 export function fieldPlan(def,level=1,form=0,me=null){ const T=getTrack(def),n=def.cars,L=LEVELS[level]||LEVELS[1],H=HANDS[def.id],B=Array.from({length:n},(_,i)=>step(def,i,0)),b=B.map(q=>q.prof.time).sort((x,y)=>x-y),ref=(b[0]+b[1])/2;

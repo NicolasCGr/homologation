@@ -87,6 +87,28 @@ export const ENGINES = [
 {id:'v16c',name:'Colossus 123',cyl:16,bank:90,crank:'cross',bore:103,stroke:92,cr:9.2,tqRpm:4300,redline:6900,bmep:11.4,head:'OHV',block:'billet aluminum',strength:42,kg:470,price:345000,color:'#2b2b2e',
  about:'Two V8s worth of everything. With enough boost, the tires become the only limit on Earth.',
  real:'A 12.3-liter quad-turbo V16 was dyno-tested in Michigan at more than 4,500 hp for a hypercar project.'},
+// ---- one engine for one car ----
+{id:'c_lacuna',gt:1,only:'lacuna',name:'Filament 24',cyl:5,bank:15,crank:'odd',bore:88,stroke:79,cr:13.2,tqRpm:7600,redline:10400,bmep:14.05,head:'DOHC',block:'billet aluminum',strength:30,kg:71,price:92000,color:'#e6e3da',
+ about:'Five cylinders in one narrow head, cams driven by a tower of open gears. It weighs less than its driver.',
+ real:'Narrow-angle engines share one cylinder head between both banks, which makes them very short. Gear-driven cams are heavier than a chain but never stretch, so racing engines use them at very high rpm.'},
+{id:'c_mobula',only:'mobula',name:'Benthic 33',cyl:6,bank:120,crank:'odd',bore:93,stroke:81,cr:9.8,tqRpm:5600,redline:9000,bmep:14.8,head:'DOHC',block:'aluminum, closed deck',strength:44,kg:128,price:148000,color:'#1f4f86',
+ about:'A wide, flat six that lies under the airflow like a stone on a river bed. The turbos sit in the valley where the car is open anyway.',
+ real:'At 120 degrees a V6 fires evenly and sits very low, so the whole car can be lower. Several modern hybrid supercars use exactly this layout with the turbos between the banks.'},
+{id:'c_scalene',only:'scalene',name:'Hypotenuse 39',cyl:10,bank:68,crank:'odd',bore:90,stroke:61.5,cr:13.8,tqRpm:9400,redline:12600,bmep:19.5,head:'DOHC',block:'billet aluminum',strength:32,kg:121,price:210000,color:'#cfd8dc',
+ about:'Ten short strokes and twelve and a half thousand rpm. It has no patience and no low end.',
+ real:'A short stroke keeps the pistons slow, so the engine can turn faster. The V10s that raced in the 1990s and 2000s ran far past 15,000 rpm this way.'},
+{id:'c_syzygy',only:'syzygy',name:'Conjunction 16H',cyl:6,bank:90,crank:'odd',bore:80,stroke:53,cr:11.0,tqRpm:9200,redline:14400,bmep:11.5,head:'DOHC',block:'billet aluminum, closed deck',strength:62,kg:138,em:{kw:120,nm:210},price:460000,color:'#9b1f16',
+ about:'A racing engine the size of a suitcase. Boost does half of the work and an electric motor fills the gaps.',
+ real:'Since 2014 the top single-seaters have used a 1.6-liter turbo V6 with electric motors. They turn about half of the energy in the fuel into work, more than any road car.'},
+{id:'c_parhelion',only:'parhelion',name:'Halo 80',cyl:14,bank:75,crank:'odd',bore:92,stroke:86,cr:9.0,tqRpm:4300,redline:7400,bmep:13,head:'DOHC',block:'billet aluminum, closed deck',strength:40,kg:268,price:265000,color:'#c9862a',
+ about:'Fourteen cylinders, four turbos and two polished drums that hold a lungful of air each. It pulls from idle like a train.',
+ real:'V14s exist in ships and power stations, not in cars. Big engines at low rpm make the most torque because every stroke moves more air.'},
+{id:'c_aphelion',only:'aphelion',name:'Perigee 40E',cyl:8,bank:90,crank:'flat',bore:88,stroke:82,cr:9.6,tqRpm:6000,redline:9200,bmep:12.6,head:'DOHC',block:'billet aluminum, closed deck',strength:46,kg:206,em:{kw:240,nm:620},price:520000,color:'#1d2226',
+ about:'A flat-plane V8 with an axial motor bolted to its tail. The motor is as wide as the clutch and thinner than your hand.',
+ real:'Axial-flux motors look like a disc instead of a barrel. For the same torque they weigh about a third as much, which is why new hybrid supercars hide one between engine and gearbox.'},
+{id:'c_orrery',gt:1,only:'orrery',name:'Astrolabe 65',cyl:12,bank:60,crank:'even',bore:93,stroke:79.5,cr:13.6,tqRpm:7400,redline:10600,bmep:15.1,head:'DOHC',block:'billet aluminum',strength:34,kg:178,price:640000,color:'#b88a3c',
+ about:'Six and a half liters without a turbo in sight. Thirteen brass and steel gears drive its cams, all of them where you can see them.',
+ real:'A 60-degree V12 has perfect balance: every shake is cancelled by another cylinder. The last great naturally aspirated ones rev past 11,000 rpm.'},
 ];
 for(const e of ENGINES){ e.liters=e.cyl*Math.PI/4*e.bore*e.bore*e.stroke*1e-6; }
 export const ENG=Object.fromEntries(ENGINES.map(e=>[e.id,e]));

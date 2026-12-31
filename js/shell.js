@@ -22,16 +22,21 @@ function part(b,base,h,H){
   let U=null;if(h.u){const t=new Uint16Array(n*2);o=col(b,o,n,t,0,2);o=col(b,o,n,t,1,2);U=new Float32Array(N*2);for(let i=0;i<n;i++){U[2*i]=t[2*i]*h.u[2]+h.u[0];U[2*i+1]=t[2*i+1]*h.u[2]+h.u[1]}if(mir)U.copyWithin(2*n,0,2*n)}
   if(mir){P.copyWithin(3*n,0,3*n);R.copyWithin(4*n,0,4*n);X.copyWithin(4*n,0,4*n);for(let i=n;i<N;i++){P[3*i]*=-1;R[4*i]*=-1}for(let i=0;i<m;i+=3){I[m+i]=I[i]+n;I[m+i+1]=I[i+2]+n;I[m+i+2]=I[i+1]+n}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(R,4,true));g.setAttribute('aux',new THREE.BufferAttribute(X,4,true));if(U)g.setAttribute('uv',new THREE.BufferAttribute(U,2));g.setIndex(new THREE.BufferAttribute(N<65536?new Uint16Array(I):I,1));
-  g.computeBoundingSphere();g.computeBoundingBox();g.userData.keep=1;return {mat:h.m,pid:h.p||0,geo:g};
+  g.computeBoundingSphere();g.computeBoundingBox();g.userData.keep=1;return {mat:h.m,pid:h.p||0,geo:g,mir};
 }
+// A car and its cabin travel in one file: 'x.png' is the car in it, 'x-i.png' the cabin in the same file.
+const files=new Map();
+function bytes(url){const m=/^(.*)-i\.png$/.exec(url),f=m?m[1]+'.png':url,sub=m?'i':'m';let p=files.get(f);if(!p){p=inflate(f);files.set(f,p);p.catch(()=>files.delete(f))}
+  // the bytes are let go as soon as everything in the file has been read
+  p.used=(p.used||'')+sub;return p.then(b=>{if(b[3]!==50||/m/.test(p.used)&&/i/.test(p.used))files.delete(f);if(b[3]!==50){if(m)throw new Error('no cabin in '+f);return b}const n=new DataView(b.buffer,b.byteOffset).getUint32(4,true),H=JSON.parse(new TextDecoder().decode(b.subarray(8,8+n))),[o,l]=H[sub];return b.slice(8+n+o,8+n+o+l)})}
 // -> {info, get(group) -> [{mat,pid,geo}]}
 export function loadPack(url){
   if(cache.has(url))return cache.get(url);
-  const p=(async()=>{const b=await inflate(url),dv=new DataView(b.buffer),n=dv.getUint32(4,true),H=JSON.parse(new TextDecoder().decode(b.subarray(8,8+n))),base=8+n,G={};
+  const p=(async()=>{const b=await bytes(url),dv=new DataView(b.buffer),n=dv.getUint32(4,true),H=JSON.parse(new TextDecoder().decode(b.subarray(8,8+n))),base=8+n,G={};
     const o={info:H.info,groups:Object.keys(H.g),get(k){return G[k]||(G[k]=(H.g[k]||[]).map(h=>part(b,base,h,H)))},ready:true};p.value=o;return o})();
   cache.set(url,p);p.catch(()=>cache.delete(url));return p;
 }
-export const dropPack=url=>cache.delete(url);
+export const dropPack=url=>{files.delete(url.replace(/-i\.png$/,'.png'));return cache.delete(url)};
 export const packNow=url=>cache.get(url)?.value||null;
 // parts of one group that share a material name, joined
 export function joined(list){

@@ -137,6 +137,8 @@ export class Voice{
     const gb=c.gear,on=t.gear>0||t.u>1;if(gb&&gb.g>0){const f=rev*gb.z,fo=Math.abs(t.u)/c.wr/TAU*c.fd*gb.zf,A=gb.g*(t.gear>0?1:.25)*(.25+.75*Math.abs(load))*Math.min(1,rn*1.5),Af=gb.gf*Math.min(1,Math.abs(t.u)/28)*(.45+.55*Math.abs(load));
       for(let s=0;s<n;s++){let p=this.gp+f*dt;p-=p|0;this.gp=p;let q=this.gq+fo*dt;q-=q|0;this.gq=q;let r=this.op+rev*dt;r-=r|0;this.op=r;const am=1+.30*Math.sin(TAU*r)+.12*Math.sin(TAU*2*r+1);o3[s]+=(Math.sin(TAU*p)+.45*Math.sin(TAU*2*p+.7)+.20*Math.sin(TAU*3*p))*am*A*.045+(Math.sin(TAU*q)+.35*Math.sin(TAU*2*q+.3))*Af*.030}}
     if(c.cam){let f=rev*c.cam.z;for(let s=0;s<n;s++){let p=this.tw+f*dt;p-=p|0;this.tw=p;o3[s]+=(Math.sin(TAU*p)+.4*Math.sin(TAU*2*p))*c.cam.g*rn*rn*.035}}
+    // an electric motor on the crank: the hum of its poles, and the switching of the inverter around it
+    if(c.mot){const f=rev*c.mot.z,A=c.mot.g*(.18+.82*Math.abs(load))*(1.15-.65*rn)*Math.min(1,rn*4);let m=this.mt||[0,0,0];for(let s=0;s<n;s++){m[0]+=f*dt;m[0]-=m[0]|0;m[1]+=f*2*dt;m[1]-=m[1]|0;m[2]+=(5400+f*.5)*dt;m[2]-=m[2]|0;o3[s]+=((f<9000?Math.sin(TAU*m[0]):0)+(f<7000?.42*Math.sin(TAU*m[1]+.5):0))*A*.030+Math.sin(TAU*m[2]+.8*Math.sin(TAU*m[0]))*A*.0055}this.mt=m}
     if(this.starter>.32){const k=Math.min(1,(1.05-this.starter)*9);for(let s=0;s<n;s++){const wob=1+.16*Math.sin(TAU*this.ph*c.cyl.length/720);let p=this.gp+(610*wob)*dt;p-=p|0;this.gp=p;o3[s]+=((p*2-1)*.05+Math.sin(TAU*p*2)*.035+this.rnd()*.018)*k*wob}}
     if(t.nos>0)for(let s=0;s<n;s++)o2[s]+=this.hs.run(this.rnd())*.075;
   }

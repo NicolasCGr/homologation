@@ -327,6 +327,9 @@ wheels:[
  {id:'forged',name:'Forged ten-spoke',price:4600,kg:-22,w:1,uns:.66,rim:'ten',d:'Pressed from a solid billet under thousands of tons.'},
  {id:'rally',name:'Gravel-spec eight-hole',price:3200,kg:-16,w:.96,uns:.72,rim:'rally',d:'Thick solid face with eight round holes, so stones cannot get in and bend it.'},
  {id:'center',name:'Magnesium center-lock',price:9800,kg:-30,w:1,uns:.56,rim:'y',d:'One big nut. A third lighter than aluminum.'},
+ {id:'slim',name:'Filament twin-spoke',price:15400,kg:-34,w:1,uns:.52,rim:'slim',d:'Ten pairs of spokes, each no thicker than a pencil. Machined from one ring of magnesium.'},
+ {id:'petal',name:'Halo five-petal',price:15900,kg:-31,w:1,uns:.55,rim:'petal',d:'Five broad blades that twist as they reach the rim and pull air through the brakes.'},
+ {id:'vortex',name:'Benthic turbine',price:16800,kg:-29,w:1,uns:.57,rim:'vortex',cda:-.012,air:.16,d:'Sixteen curved blades. They turn like a pump and draw hot air out from under the car.'},
  {id:'fan',name:'Turbofan covers',price:14200,kg:-27,w:1,uns:.60,rim:'fan',cda:-.018,air:.18,d:'Forged wheels with bladed covers. They smooth the airflow and pull hot air off the brakes as they turn.',real:'Endurance racers wore covers like these in the 1980s, when wheels had to fit inside the bodywork and brakes were cooking.'},
  {id:'cf',name:'Carbon-fibre wheels',price:17500,kg:-36,w:1,uns:.48,rim:'blade',d:'Woven, not forged. Roughly half the weight of a cast wheel.'},
 ],
@@ -373,6 +376,7 @@ seats:[
  {id:'sport',name:'Hugline sport seats',price:3600,kg:-13,kind:'C_sport',d:'Deep bolsters, a fixed headrest and pleated centers. Still reclines.'},
  {id:'gt',name:'Longhaul touring seats',price:5200,kg:3,kind:'C_gt',d:'Thick padding and smooth hides for very long days.'},
  {id:'bucket',name:'Cinch fixed buckets',price:2150,kg:-29,kind:'C_bucket',shell:1,d:'One-piece fiberglass shells on low rails. Holds you like a hand.'},
+ {id:'float',name:'Vertebra frame seats',price:21500,kg:-34,shell:1,kind:'C_float',d:'An open aluminum frame with separate pads that follow your spine.'},
  {id:'carbon',name:'Featherback carbon shells',price:8900,kg:-38,kind:'C_carbon',shell:1,d:'Under 6 kg each, with loose pads where you need them.'},
 ],
 swheel:[
@@ -380,6 +384,8 @@ swheel:[
  {id:'sport',name:'Flatline sport wheel',price:560,kg:-.6,kind:'W_sport',hand:.02,d:'Flat bottom, thick grips and a red mark at the top.'},
  {id:'suede',name:'Slipstitch deep dish',price:340,kg:-1.9,kind:'W_suede',hand:.035,d:'A round 330 mm suede rim that runs freely through your hands. The drifter\'s choice.'},
  {id:'classic',name:'Heritage wood rim',price:480,kg:-1.4,kind:'W_classic',hand:-.01,d:'Thin, riveted walnut and slotted aluminum spokes.'},
+ {id:'milled',name:'Astrolabe milled wheel',price:11800,kg:-.3,kind:'W_milled',d:'Cut from a single block of aluminum. Leather only where your hands go.'},
+ {id:'yoke',name:'Perigee control yoke',price:8600,kg:-1.6,kind:'W_yoke',d:'Two handles and a screen between them, open at the top so nothing hides the road.'},
  {id:'gt',name:'Podium race wheel',price:2750,kg:-1.2,kind:'W_gt',hand:.045,d:'Carbon plate, thumb buttons, its own display and shift lights.'},
 ],
 shifter:[
@@ -388,12 +394,15 @@ shifter:[
  {id:'short',name:'Halfthrow short shifter',price:420,kg:.4,kind:'S_short',sh:.86,d:'A weighted steel ball and half the travel.'},
  {id:'pistol',name:'Quickdraw pistol grip',price:680,kg:.9,kind:'S_pistol',sh:.90,d:'A drilled steel arm in a billet housing, with a grip that fills the hand.'},
  {id:'tall',name:'Tower rally shifter',price:1150,kg:1.6,kind:'S_tall',sh:.83,d:'The pivot stands on a tower, so the grip is a hand\'s width from the wheel.'},
+ {id:'link',name:'Astrolabe open linkage',price:9800,kg:-.4,sh:.89,kind:'S_link',d:'A steel lever on a ball, with the rods, springs and joints left in the open. You can watch the gears being chosen.'},
  {id:'gate',name:'Openslot metal gate',price:1450,kg:.8,kind:'S_gate',sh:.92,d:'Machined slots cut for your gearbox. Every shift ends with a click.'},
 ],
 gauges:[
  {id:'analog',name:'Factory dials',price:0,kg:0,kind:'G_analog',d:'Engine speed on the left, road speed on the right.'},
  {id:'sport',name:'Center-tach cluster',price:640,kg:0,kind:'G_sport',d:'One big tachometer in the middle, boost and fluids at the sides.'},
  {id:'digital',name:'Widepanel display',price:1480,kg:.3,kind:'G_digital',d:'A 12-inch screen with a map of the track.'},
+ {id:'orbit',name:'Orbit glass cluster',price:7200,kg:-1.2,kind:'G_orbit',d:'A thin sheet of glass with one large ring and two small ones. The ring fills as the engine revs.'},
+ {id:'clock',name:'Astrolabe clockwork dials',price:14500,kg:1.1,kind:'G_clock',d:'Real hands on turned metal, and an open movement that runs with the engine.'},
  {id:'race',name:'Pitlane race logger',price:2900,kg:-.8,kind:'G_race',d:'Gear, lap time, gap to your best lap and ten shift lights.'},
 ],
 trim:[
@@ -426,6 +435,7 @@ export {ENG,BODY,ENGINES,BODIES};
 // Can this part go on this car? Returns '' if yes, or the reason it cannot.
 export function fits(cfg,cat,p){
   const B=BODY[cfg.body], E=cfg.engine&&ENG[cfg.engine];
+  if(p.only&&p.only!==cfg.body) return `Made for the ${BODY[p.only].name}. It fits no other car.`;
   if(cat==='engine'&&p.cyl>B.maxCyl) return `The ${B.name} engine bay takes up to a V${B.maxCyl}. This needs a bigger body.`;
   if(cat==='induction'){
     if(p.minCyl&&E&&E.cyl<p.minCyl) return `Needs at least ${p.minCyl} cylinders to feed ${p.n>1?p.n+' turbos':'it'}.`;
@@ -444,5 +454,5 @@ export function sanitize(cfg){
 }
 // what a car leaves the factory with inside; it comes with the body and costs nothing extra
 export const factory=(body,slot)=>BODY[body].cab?.[slot]||DEF[slot];
-export const newCfg=(body)=>({body,...DEF,...(BODY[body].cab||{}),color:BODY[body].color,color2:BODY[body].color2||'#ffffff',livery:BODY[body].liv||0,number:7,dust:0,mud:0,rimColor:BODY[body].rim||'#c9ced2',pod:BODY[body].pod?1:0,color3:BODY[body].color3||'#1fa2e0',hide:BODY[body].hide||'#191a1c',sew:BODY[body].sew||'#c8232c',tune:{fd:0,boost:1,bb:.62,bal:0,wf:.6,wr:.6}});
+export const newCfg=(body)=>({body,...DEF,...(BODY[body].cab||{}),color:BODY[body].color,color2:BODY[body].color2||'#ffffff',livery:BODY[body].liv||0,number:7,dust:0,mud:0,rimColor:BODY[body].rim||'#c9ced2',pod:BODY[body].pod?1:0,color3:BODY[body].color3||'#1fa2e0',hide:BODY[body].hide||'#191a1c',sew:BODY[body].sew||'#c8232c',tune:{fd:0,boost:1,bb:.62,bal:0,wf:.6,wr:.6,...(BODY[body].tune||{})}});
 export const costOf=cfg=>{ let t=BODY[cfg.body].price; for(const s of SLOTS) if(cfg[s]&&cfg[s]!==factory(cfg.body,s)) t+=part(s,cfg[s]).price; return t; };
