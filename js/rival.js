@@ -9,7 +9,7 @@ import {locate} from './track.js';
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},wrapA=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a},TAU=2*Math.PI;
 const rng=s=>()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
 // how fast a driver goes, from 0 to 1: share of the grip used in bends, how hard they brake
-export const HAND={bend:[.80,1.00],brake:[.52,.98],side:2.35,edge:1.15,think:1/30,la:.40,lb:.0035,ge:1,gy:.4,blur:12};
+export const HAND={bend:[.80,.96],brake:[.52,.98],side:2.35,edge:1.15,think:1/30,la:.32,lb:.0035,ge:1,gy:.4,blur:12};
 export class Driver{
   // skill: 0 to 1. seed: fixes the habits, so the same name always drives the same way
   constructor(T,spec,o={}){ const R=this.R=rng(((o.seed|0)+3)*7919+17);for(let i=0;i<5;i++)R();this.T=T;this.car=new Vehicle(spec,T,{tcs:1,abs:1,esc:1,auto:1,ground:o.ground});const s=this.s=this.car.s;this.skill=o.skill??.6;this.boost=0;

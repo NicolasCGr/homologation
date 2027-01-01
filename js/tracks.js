@@ -79,6 +79,10 @@ export const TRACKS=[
  tip:'Ten kilometers, one lap, more than forty bends. Nobody knows it by heart on the first try.',
  free:1,pts:[[-665,0,100,18],[671,0,130,30],[824,143,90,24],[946,157,60,18],[1078,427,50,10],[1225,404,44,6],[1333,614,110,4],[1258,1006,60,10],[1371,1094,36,20],[1281,1226,70,28],[1357,1550,90,40],[1234,1729,40,48],[1330,1812,60,54],[1324,1918,44,58],[968,2117,120,66],[885,2363,32,70],[740,2310,50,66],[619,2442,60,60],[652,2637,28,54],[291,2597,200,50],[81,2449,46,46],[-23,2545,40,50],[-124,2474,60,56],[-271,2533,50,62],[-469,2328,110,70],[-661,2294,36,76],[-654,2149,30,74],[-778,2171,50,70],[-942,1987,90,62],[-933,1779,60,56],[-1064,1701,80,52],[-1260,1735,30,48],[-1254,1586,100,46],[-1409,1291,70,50],[-1331,1132,40,44],[-1448,1067,44,38],[-1437,867,60,34],[-1551,764,40,30],[-1356,533,140,26],[-1099,485,50,22],[-1078,337,50,20],[-890,256,150,19]]},
 ];
+// How large each layout is built: scale, how far its corners are opened up on top of that, road width in meters.
+// Chosen so that a sports car takes a normal corner at 60 to 85 mph and a hairpin at 40 to 50, like on real circuits.
+const SIZE={harbor:[1.1,1.1,15],kestrel:[1.25,1.3,17],clover:[1.2,1.25,13.5],willow:[1.2,1.2,13.5],mesa:[1.2,1.25,13.5],amber:[1.3,1.35,12.5],neon:[1.4,1.7,13],maple:[1.25,1.25,12.5],salina:[1.1,1.15,19],pine:[1.25,1.35,12],acacia:[1.2,1.25,13.5],bowl:[1,1,20],porto:[1.5,1.35,12],iron:[1.25,1.6,14],frost:[1.3,1.3,11.5],serpent:[1.3,1.35,12],storm:[1.25,1.35,13],alp:[1.5,1.2,11.5],halogen:[1.25,1.8,15],ember:[1.25,1.35,12],blossom:[1.35,1.4,11.5],monsoon:[1.3,1.5,12],aurora:[1.3,1.4,11.5],crown:[1.2,1.3,13.5],blackwood:[1.12,1.3,12]};
+for(const t of TRACKS){const[sc,rk,w]=SIZE[t.id];t.sc=sc;t.rk=rk;t.w=w;if(t.lake)t.lake=t.lake.map((v,i)=>i<4?v*sc:v)}
 // Five championships of five tracks. The next one opens after three podiums in the one before.
 export const SERIES=[null,{name:'Club Cup',need:3},{name:'National Trophy',need:3},{name:'Continental Series',need:3},{name:'World Tour',need:3},{name:'Masters',need:3}];
 // The Test Lab circuit. It never changes, so results from any day can be compared.

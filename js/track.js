@@ -4,8 +4,8 @@ const clamp=(x,a,b)=>x<a?a:x>b?b:x;
 const CACHE={};
 export function getTrack(def){ return CACHE[def.id]||(CACHE[def.id]=build(def)); }
 function build(def){
-  // sc makes a whole layout larger or smaller, sy its hills
-  const sc=def.sc||1,sy=def.sy||Math.sqrt(sc),P=sc===1&&sy===1?def.pts:def.pts.map(p=>[p[0]*sc,p[1]*sc,p[2]*sc,(p[3]||0)*sy,p[4]]),n=P.length,raw=[];
+  // sc makes a whole layout larger or smaller, rk opens up its corners, sy its hills
+  const sc=def.sc||1,sy=def.sy||Math.sqrt(sc),rk=def.rk||1,P=sc===1&&sy===1&&rk===1?def.pts:def.pts.map(p=>[p[0]*sc,p[1]*sc,p[2]*sc*rk,(p[3]||0)*sy,p[4]]),n=P.length,raw=[];
   // 1. straights joined by arcs
   const ends=[];
   // tangent length of every corner; new layouts let neighbours share a straight unevenly

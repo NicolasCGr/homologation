@@ -20,6 +20,18 @@ class Band{ // state variable filter whose frequency can move
   set(f,q){this.f=2*Math.sin(Math.PI*Math.min(f,this.sr*.16)/this.sr);this.q=1/q}
   run(x){this.l+=this.f*this.b;const h=x-this.l-this.q*this.b;this.b+=this.f*h;return this.b}
 }
+// Gear changes, the way they really sound. Hardly any of it is the gearbox: the computer takes the spark away for a moment, the note breaks off, the
+// engine is pulled down to the speed of the next gear, and when the spark comes back the fuel that went through unburnt goes off in the hot exhaust.
+// [seconds, throttle meanwhile, how many cylinders miss their turn, how hard the bang is, how much the driveline rocks afterwards], up and down
+export const SHIFTS={
+  seq:{up:[.105,0,1,1,.026],dn:[.150,.75,0,.35,.016]},      // one clutch, worked by hydraulics, as in big-power supercars: a clear gap, then a kick
+  race:{up:[.072,.1,1,.92,.020],dn:[.110,.85,0,.45,.014]},   // dog rings and a full cut
+  zero:{up:[.034,.7,.9,.42,.006],dn:[.080,.8,0,.30,.006]},   // seamless: no gap, only a snap
+  dct:{up:[.074,.62,.52,.62,.008],dn:[.120,.70,0,.28,.007]}, // two clutches hand over while some cylinders are left out: a short, thick burble
+  auto:{up:[.210,.55,0,.12,.004],dn:[.240,.35,0,0,.004]},   // a torque converter smooths it all
+  drag:{up:[.062,.8,.6,.85,.018],dn:[.160,.4,0,.1,.008]},
+  man:{up:[.36,0,0,.10,.010],dn:[.38,.55,0,.12,.008]}};     // the foot does it: off, clutch, lever, clutch, on
+const ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 export class Voice{
   constructor(c,sr){
     this.c=c;this.sr=sr;this.dt=1/sr;const n=this.n=c.cyl.length,L=c.lite?1:0;this.lite=L;
@@ -35,7 +47,7 @@ export class Voice{
     this.mf=[];this.mb=[];this.dm=[];this.cnt=new Float32Array(2);for(const q of c.cyl)this.cnt[q.b]++;
     for(let b=0;b<this.nb;b++){const d=(c.lm+(b?c.lm2||.06:0))/520*sr;this.dm.push(Math.max(4,d-1));this.mf.push(new Line(d+4));this.mb.push(new Line(d+4))}
     this.Yc=c.ac;const k=f=>1-Math.exp(-TAU*Math.min(f,sr*.45)/sr);this.kw=k(c.fw||7000);this.km=k(c.fm);this.kt=k(c.ft||9000);this.ko=k(c.fr||520);this.kr=k(900);
-    this.s1=new Float32Array(2);this.s2=new Float32Array(2);this.s3=new Float32Array(2);this.s4=new Float32Array(2);this.s5=new Float32Array(2);this.bc=new Float32Array(2);this.fc=new Float32Array(2);this.fo=new Float32Array(2);this.pop=new Float32Array(2);
+    this.s1=new Float32Array(2);this.s2=new Float32Array(2);this.s3=new Float32Array(2);this.s4=new Float32Array(2);this.s5=new Float32Array(2);this.bc=new Float32Array(2);this.fc=new Float32Array(2);this.fo=new Float32Array(2);this.pop=new Float32Array(2);this.po2=new Float32Array(2);this.ck=[];
     this.ch=c.box?[0,1].map(b=>new Res(sr,c.box*(b?1.03:1),2.2,1)):null;this.nl=c.steep;
     // ---- intake ----
     this.rl=c.lr/345*sr;this.rf=[];this.ri=new Float32Array(n);this.rlp=new Float32Array(n);if(!L)for(let i=0;i<n;i++)this.rf.push(new Line(2*this.rl+6));this.ka=k(c.fa);this.ab=new Res(sr,c.airbox,1.6,1);this.i1=0;this.i2=0;this.i3=0;this.Zi=.0011/(Math.PI/4*c.bore*c.bore*.26);
@@ -51,7 +63,7 @@ export class Voice{
   // level: measured at five points of the rev range, so a big engine does not drown a small one. levels() does it once per build, outside the audio thread
   cal(){const c=this.c,m=256,o=[0,1,2,3].map(()=>new Float32Array(m));this.quiet=1;let A=0,B=0;const R=[.42,.56,.70,.82,.95],N=Math.ceil(this.sr*.16/m);for(const f of R){this.t.rpm=this.rpm=c.redline*f;this.t.thr=this.thr=1;this.map=c.full;this.t.boost=c.kind==='na'?0:1;let e=0,ei=0,k=0;for(let i=0;i<N;i++){this.render(o,m);if(i>N*.45)for(let j=0;j<m;j++){e+=o[0][j]*o[0][j]+o[1][j]*o[1][j];ei+=o[2][j]*o[2][j];k++}}A+=.5*Math.log(e/k/2+1e-12)/R.length;B+=.5*Math.log(ei/k+1e-12)/R.length}
     this.ge=.17/Math.exp(A);this.gi=.12/Math.exp(B);this.reset()}
-  reset(){const c=this.c;this.quiet=0;this.t.rpm=this.rpm=c.idle;this.t.thr=this.thr=0;this.map=.38;this.t.boost=0;this.w=.12;this.bov=0;this.env=0;this.last=0;this.hot=0;this.pop.fill(0);this.lev=.0289/(this.ge*this.ge);this.lg=0}
+  reset(){const c=this.c;this.quiet=0;this.t.rpm=this.rpm=c.idle;this.t.thr=this.thr=0;this.map=.38;this.t.boost=0;this.w=.12;this.bov=0;this.env=0;this.last=0;this.hot=0;this.pop.fill(0);this.po2.fill(0);this.ck.length=0;this.S=null;this.lev=.0289/(this.ge*this.ge);this.lg=0}
   start(){this.starter=1.05;this.rpm=0;this.t.rpm=0;this.fuel=0}
   render(o,n){
     const c=this.c,t=this.t,N=this.n,sr=this.sr,dt=this.dt,nb=this.nb,L=this.lite,{V,dV,Ae,Ai,P,a,bk,piv,st,burn,pf,pb,dl,lp,bi,fi,pe}=this,evo=c.evo,ivc=c.ivc,g=1.34,Ce=648*.58,Ci=345*.58;
@@ -60,15 +72,25 @@ export class Voice{
     if(this.starter>0&&!q){this.starter-=n*dt;if(this.starter>.32){t.rpm=235;this.fuel=0}else{this.fuel=1;t.rpm=c.idle*(1+1.15*Math.max(0,this.starter)/.32);t.thr=Math.max(t.thr,.35)}}
     // a wild cam never idles evenly: the speed hunts up and down
     this.hu=(this.hu||0)+n*dt;const hunt=t.rpm<c.idle*1.12&&t.thr<.05&&this.starter<=0&&!q?1+c.lope*.42*(Math.sin(this.hu*17.3)*.6+Math.sin(this.hu*28.7+1)*.4):1;
-    const rpm0=this.rpm,rpm1=this.rpm=rpm0+(t.rpm*hunt-rpm0)*(q?1:1-Math.exp(-n*dt/(this.starter>.32?.05:.018))),thr=this.thr+=(t.thr-this.thr)*(q?1:1-Math.exp(-n*dt/.022));
+    // a gear change runs on its own clock, by the sample: sixty pictures a second are too coarse for something that is over in a twentieth of a second
+    let sT=-1,sR=0,skip=0,rt=1;if(t.sh){const e=t.sh,k=SHIFTS[e.k]||SHIFTS.dct,p=k[e.up>0?'up':'dn'];t.sh=null;if(!q&&this.starter<=0)this.S={p,T:e.T||p[0],up:e.up>0,L:clamp(e.L??.6,0,1),r0:this.rpm,r1:clamp(this.rpm*e.r,c.idle*.9,c.redline*1.05),t:0,go:0,man:e.k==='man'}}
+    const S=this.S;if(S&&!q){S.t+=n*dt;const[,th,ms,cr,os]=S.p,x=S.t/S.T,y=S.t-S.T;
+      if(x<1){ if(S.up){sR=S.man?S.r0+(S.r1-S.r0)*ss(.02,.80,x):S.r0+(S.r1-S.r0)*(.35*x+.65*ss(.05,1,x));sT=S.L*th;if(ms>0&&x>.06&&S.L>.2){skip=ms;rt=1.22}}
+        else{const a=S.man?.38:.06,b=S.man?.78:.72;sR=S.r0+(S.r1-S.r0)*(ss(a,b,x)+.05*Math.sin(Math.PI*clamp((x-b+.12)/.4,0,1)));sT=x>a-.08&&x<b?th:0} }
+      else{ if(!S.go){S.go=1;const K=cr*(S.up?.25+.75*S.L:.45+1.6*c.pops)*(.55+1.1*c.pops+.35*c.loud);if(S.up&&S.L>.25)this.thr=Math.max(this.thr,t.thr*.85);
+          // the first bang is the big one, what is left in the pipes follows
+          if(K>.05){this.ck.push([0,K*(1.15+.25*this.rnd()),1]);let at=.006;for(let i=0;i<(S.up?4:3);i++){at+=.008+.009*Math.abs(this.rnd());this.ck.push([at,K*(.74-.14*i)*(.7+.5*Math.abs(this.rnd())),.6])}}}
+        const w=ss(0,.16,y);sR=(S.r1+(t.rpm-S.r1)*w)*(1+os*S.L*Math.exp(-y*9)*Math.sin(TAU*(S.up?10.5:8)*y+.2)*(S.up?-1:1));if(y>.55)this.S=null }
+      for(let i=this.ck.length;i--;){const e=this.ck[i];e[0]-=n*dt;if(e[0]<=0){const a=e[1]*3.8/(this.ge*c.loud);for(let k=0;k<nb;k++){this.pop[k]+=a*(k?.8:1);this.po2[k]+=a*e[2]*.80*(k?.85:1)}this.ck.splice(i,1)}} }
+    const rpm0=this.rpm,rpm1=this.rpm=S&&!q?sR:rpm0+(t.rpm*hunt-rpm0)*(q?1:1-Math.exp(-n*dt/(this.starter>.32?.05:.018))),thr=this.thr+=((sT<0?t.thr:sT)-this.thr)*(q?1:1-Math.exp(-n*dt/(sT<0?.022:.011)));
     const rn=clamp(rpm1/c.redline,0,1.1),idle=rpm1<c.idle*1.35,mapT=(.30+(idle?.10:0)+.72*Math.pow(thr,.62)*(1-.10*rn))*(1+(c.full-1)*t.boost*thr);this.map+=(clamp(mapT,.24,c.full*1.05)-this.map)*(q?1:1-Math.exp(-n*dt/.035));const map=this.map;
     const overrun=thr<.06&&rpm1>c.idle*1.7&&this.starter<=0;if(!overrun&&thr>.5&&rn>.4)this.hot=Math.min(1,this.hot+n*dt*1.6);else this.hot=Math.max(0,this.hot-n*dt*(overrun?.55:.2));
-    const sig=idle?c.lope:.035,kf=c.kb;let ph=this.ph;if(t.brap){this.br=t.brap;this.bz=t.brap===1?.085:.060;if(this.br===1)this.cut=.050;t.brap=0}const bz=this.bz>0&&!q;if(bz)this.bz-=n*dt;const popP=bz?1:c.pops*this.hot;
+    const sig=idle?c.lope:.035,kf=c.kb;let ph=this.ph;const popP=c.pops*this.hot;
     // ignition cut at the limiter
     if(t.lim&&this.lim<=0&&this.cut<=0){this.cut=.055;this.lim=.10}this.cut-=n*dt;this.lim-=n*dt;const cut=this.cut>0&&!q;
     // turbo shaft: pushed up by exhaust, coasts down on its bearings
     const tb=c.turbo,sc=c.sc;let wT=0,surge=0;if(tb){wT=clamp(.10+.16*rn+.80*Math.sqrt(Math.max(0,t.boost)),0,1.04);const up=wT>this.w;this.w+=(wT-this.w)*(q?1:1-Math.exp(-n*dt/(up?tb.tau*.55:tb.tau*2.2+.35)));
-      if(this.last>.35&&thr<.25&&this.bov<=0&&this.w>.5&&!q){this.bov=1;this.bt=0;this.bl=Math.min(1,this.last)*this.w}if(this.bov>0){this.bt+=n*dt;if(this.bt>(tb.flutter?.95:.75)||thr>.5&&this.bt>.18)this.bov=0}this.last+=(t.boost*Math.min(1,thr*2)-this.last)*(1-Math.exp(-n*dt/.05))}
+      if(this.last>.35&&thr<.28&&this.bov<=0&&this.w>.5&&!q){this.bov=1;this.bt=0;this.bl=Math.min(1,this.last)*this.w}if(this.bov>0){this.bt+=n*dt;if(this.bt>(tb.flutter?.95:.75)||thr>.5&&this.bt>.18)this.bov=0}this.last+=(t.boost*Math.min(1,thr*2)-this.last)*(1-Math.exp(-n*dt/.05))}
     const kM=this.km*(1+(c.valve||0)*Math.max(0,thr*rn-.25)*2.2);
     let sum=0;const lg0=this.lg,lg1=this.lg=this.ge*c.loud*((.30+(rn<.3?(.3-rn)*5:0))*(1-thr)+Math.sqrt(thr)*(1-.3*(1-thr)))*(this.lev>0?clamp(Math.pow(.17/(Math.sqrt(this.lev)*this.ge+1e-6),.58),.4,2.6):1);
     for(let s=0;s<n;s++){
@@ -77,7 +99,7 @@ export class Voice{
         // waves arriving at the valve and at the collector
         let b=pb[i].at(dl[i]);
         if(p<evo||p>=ivc){ if(st[i]===2){st[i]=0;piv[i]=P[i];mech+=.8}
-          if(st[i]===0&&p<evo){st[i]=1;const z=this.rnd(),mis=idle&&z*.5+.5<c.miss;burn[i]=this.fuel&&!overrun&&!cut&&!mis?kf*this.cg[i]*(1+sig*this.rnd()):1.16;mech+=burn[i]>2?.5*map:.1;this.kx=burn[i]>2?map:0;if(bz&&this.kx<1.5&&(this.br===1||this.rnd()>-.2)){const z2=Math.abs(this.rnd());this.pop[bk[i]]=(this.br===1?.40+.35*z2:.30+.9*z2*z2)*(1.1+c.pops*1.6)*clamp(rn*1.3,.35,1)/(this.ge*c.loud)*.9}else if((overrun||cut)&&popP>.01&&this.rnd()*.5+.5<popP*(cut?90:46)*120/(rpm*N)){const z2=Math.abs(this.rnd());this.pop[bk[i]]=(.25+.75*z2*z2)*(1.2+c.pops*3)/(this.ge*c.loud)*.9}}
+          if(st[i]===0&&p<evo){st[i]=1;const z=this.rnd(),mis=idle&&z*.5+.5<c.miss;burn[i]=this.fuel&&!overrun&&!cut&&!mis&&!(skip>0&&this.rnd()*.5+.5<skip)?kf*rt*this.cg[i]*(1+sig*this.rnd()):1.16;mech+=burn[i]>2?.5*map:.1;this.kx=burn[i]>2?map:0;if((overrun||cut)&&popP>.01&&this.rnd()*.5+.5<popP*(cut?90:46)*120/(rpm*N)){const z2=Math.abs(this.rnd());this.pop[bk[i]]=(.25+.75*z2*z2)*(1.2+c.pops*3)/(this.ge*c.loud)*.9}}
           fi[i]=b*.95 }
         else{ if(st[i]!==2){if(st[i]===0)burn[i]=1.16;st[i]=2;P[i]=piv[i]*burn[i];mech+=.35}
           let Pc=P[i];const v=V[x];Pc-=g*Pc*dV[x]*dp/v;
@@ -95,7 +117,7 @@ export class Voice{
       this.ph=ph;
       // collectors
       const nz=this.rnd();
-      for(let k=0;k<nb;k++){const Y=this.cnt[k],bcol=this.bc[k];let pj=2*((k?j1:j0)+this.Yc*bcol)/(Y+this.Yc);if(this.pop[k]>.002){pj+=this.pop[k]*(.55+.75*nz);this.pop[k]*=.9925}for(let i=0;i<N;i++)if(bk[i]===k)pb[i].push(pj-bi[i]);
+      for(let k=0;k<nb;k++){const Y=this.cnt[k],bcol=this.bc[k];let pj=2*((k?j1:j0)+this.Yc*bcol)/(Y+this.Yc);if(this.pop[k]>.002){pj+=this.pop[k]*(.55+.75*nz);this.pop[k]*=.9925}if(this.po2[k]>.002){pj+=this.po2[k]*(.85+.35*nz);this.po2[k]*=.9968}for(let i=0;i<N;i++)if(bk[i]===k)pb[i].push(pj-bi[i]);
         let f=pj-bcol;if(tb&&!sc?.only){this.s1[k]+=(f-this.s1[k])*this.kt;const g1=this.s1[k]*tb.pass;this.tr=f*.35;f=g1}this.fc[k]=f }
       if(nb===2&&c.cross){const x0=this.fc[0],x1=this.fc[1],m=c.cross;this.fc[0]=x0*(1-m)+x1*m;this.fc[1]=x1*(1-m)+x0*m}
       let e0=0,e1=0;

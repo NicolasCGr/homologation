@@ -26,7 +26,7 @@ import {store} from './save.js';
 import {mat,own} from './mats.js';
 import {goalOf,medalOf,showV} from './challenges.js';
 import {Firsts} from './tutor.js';
-import {Damage,Bender,Debris,dentAll,loose,crackGlass} from './damage.js';
+import {Damage,Bender,Debris,dentAll,loose,crackGlass,pivot} from './damage.js';
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},wrapA=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a},V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const DT=1/120;
 export const parTime=def=>{ if(def.par)return def.par;if(!def.cars)return def.par=lapSim(getTrack(def),buildSpec(rivalCfg('crown',0))).time*1.07;return def.par=Math.min(...fieldPlan(def,1).map(q=>q.time))*1.02 };
@@ -98,15 +98,17 @@ export class Race{
   // your car against the others: both are pushed apart, both lose speed
   collide(){ const c=this.car;for(const b of this.field.bumps)this.smashR(...b);for(const r of this.rivals){if(r.gone)continue;const d=r.drv.car,rel=touch(c,d);if(!rel)continue;r.x=d.x;r.z=d.z;if(touch.ja>1.5){this.smash(touch.ja,...touch.a,0);this.smashR(r,touch.jb,...touch.b)}if(rel>3.2&&c.wallT<=0){c.crashes++;c.hits+=rel;c.wallT=1.2;this.bang(rel,this.dam?'':'Contact')}else if(rel>1.2&&!(this.bt>0)){Audio.crash(rel*.6);this.bt=.25}} }
   // the car takes a hit: dv m/s, (ox,oz) where the other thing is, seen from the car
-  smash(dv,ox,oz,lon,wall){ const D=this.dam,c=this.car;if(!D||dv<1.5||this.state!=='race'||(this.sm||0)>this.t&&dv<(this.sv||0)*1.6)return;this.sm=this.t+.35;this.sv=dv;const u=this.mesh.userData,r=D.hit(dv,ox,oz,lon,wall);if(!r)return;this.bend_.add(this.mesh,r.q);
+  smash(dv,ox,oz,lon,wall){ const D=this.dam,c=this.car;if(!D||dv<1.5||this.state!=='race'||(this.sm||0)>this.t&&dv<(this.sv||0)*1.6)return;this.sm=this.t+.35;this.sv=dv;const u=this.mesh.userData,r=D.hit(dv,ox,oz,lon,wall);if(!r)return;this.bend_.add(this.mesh,r.q,D,g=>this.fly(this.mesh,g));
     const sp=Math.sin(c.psi),cp=Math.cos(c.psi),W=(x,y,z)=>[c.x+cp*x+sp*z,c.y+y,c.z-sp*x+cp*z],vx=sp*c.u+cp*c.v,vz=cp*c.u-sp*c.v,[x,,z]=W(r.q[0],0,r.q[1]);
     this.bits.burst(x,c.y+.35,z,vx,vz,Math.min(46,Math.round(dv*(r.end?3.2:1.6))),[this.cfg.color,'#17191c','#24282c',r.end?'#cfd9df':this.cfg.color,'#3a3f45']);
     if(r.lost('aeroR')&&u.wing&&!u.wing.userData.off&&this.cfg.aeroR!=='none'&&this.cfg.aeroR!=='duck'){u.wing.userData.off=1;this.bits.part(u.wing,[vx,vz],c.y)}
-    if(r.lost('aeroF')&&u.aF?.length){const g=new THREE.Group();this.mesh.add(g);for(const m of u.aF)g.attach(m);g.traverse(o=>o.layers.set(0));this.bits.part(g,[vx,vz],c.y);u.aF=[]}
+    if(r.lost('aeroF')&&u.aF?.length){const g=new THREE.Group();this.mesh.add(g);for(const m of u.aF)g.attach(m);g.traverse(o=>o.layers.set(0));this.bits.part(pivot(g,this.mesh),[vx,vz],c.y);u.aF=[]}
     loose(this.mesh,D);this.crackUp(r.front?dv:dv*.6,r.q[0]);if(dv>6)Audio.wreck?.(dv,r.end);if(r.say.length)this.hud.msg(r.say[0],2.2,'bad');this.hud.dmg?.();if(r.dead)this.wreck() }
   crackUp(dv,x=.2){ const D=this.dam;if(!D)return;const g=D.glass||[0,Math.sign(x||1)*.34],a=Math.max(g[0],Math.min(1,Math.max(0,(dv-8)/9)),D.real?Math.max(0,(52-D.h)/60):0);if(a>g[0]+.01){D.glass=[a,g[0]?g[1]:Math.sign(x||1)*.34];crackGlass(this.mesh,D.glass)} }
+  // a bumper that has come off tumbles along behind the car
+  fly(car,g,r){ const q=r||this.car,p=q.psi,v=r?r.v:this.car.speed;g.traverse(o=>o.layers.set(0));this.bits.part(pivot(g,car),[Math.sin(p)*v*.9,Math.cos(p)*v*.9],q.y) }
   // the same for one of the others. Seen from further away, so it is simpler
-  smashR(r,dv,ox,oz,lon){ const D=r.dm;if(!D||dv<1.5||(r.sm||0)>this.t)return;r.sm=this.t+.35;const q=D.hit(dv,ox,oz,lon);if(!q)return;this.bend_.add(r.far,q.q);if(r.hi)this.bend_.add(r.hi,q.q);const p=r.psi,sp=Math.sin(p),cp=Math.cos(p),x=r.x+cp*q.q[0]+sp*q.q[1],z=r.z-sp*q.q[0]+cp*q.q[1];this.bits.burst(x,r.y+.35,z,sp*r.v,cp*r.v,Math.min(22,Math.round(dv*1.6)),[r.cfg.color,'#17191c','#24282c','#cfd9df']);
+  smashR(r,dv,ox,oz,lon){ const D=r.dm;if(!D||dv<1.5||(r.sm||0)>this.t)return;r.sm=this.t+.35;const q=D.hit(dv,ox,oz,lon);if(!q)return;this.bend_.add(r.far,q.q,D,g=>{if(r.far.visible)this.fly(r.far,g,r)});if(r.hi)this.bend_.add(r.hi,q.q,D,g=>{if(r.hi.visible)this.fly(r.hi,g,r)});const p=r.psi,sp=Math.sin(p),cp=Math.cos(p),x=r.x+cp*q.q[0]+sp*q.q[1],z=r.z-sp*q.q[0]+cp*q.q[1];this.bits.burst(x,r.y+.35,z,sp*r.v,cp*r.v,Math.min(22,Math.round(dv*1.6)),[r.cfg.color,'#17191c','#24282c','#cfd9df']);
     for(const m of[r.far,r.hi])if(m){if(q.lost('aeroR')&&m.userData.wing){m.userData.wing.userData.off=1;m.userData.wing.visible=false}loose(m,D)}if(D.dead&&!r.out){r.out=1;r.ot=0;this.hud.tip(r.name+' is out of the race',4)} }
   // that was one too many: the car rolls out, and the drive is over
   wreck(){ if(this.wk)return;this.wk=1;this.wt=0;this.hud.msg(this.dam.why,3.4,'bad');Audio.stall?.(this.snd) }
@@ -194,7 +196,7 @@ export class Race{
   // the two nearest cars are heard. A voice stays with its car until another one is clearly closer
   hearRivals(dt){ const c=this.car,D=this.rivals.map(r=>[Math.hypot(r.x-c.x,r.z-c.z)*(this.rs.some(o=>o.who===r)?.8:1),r]).sort((a,b)=>a[0]-b[0]).slice(0,this.rs.length).map(q=>q[1]);
     for(const o of this.rs)if(!D.includes(o.who))o.who=null;for(const r of D)if(!this.rs.some(o=>o.who===r))this.rs.find(o=>!o.who).who=r;
-    for(const o of this.rs){const r=o.who,d=Math.hypot(r.x-c.x,r.z-c.z),q=r.drv.car,a=Math.atan2(r.x-c.x,r.z-c.z)-(this.camA||0);Audio.rival(o,Math.max(r.spec.idle||900,q.rpm),d,-Math.sin(a)*Math.min(1,d/8),q.shiftT>0?0:Math.max(q.thr,.02),r.spec,dt)} }
+    for(const o of this.rs){const r=o.who,d=Math.hypot(r.x-c.x,r.z-c.z),q=r.drv.car,a=Math.atan2(r.x-c.x,r.z-c.z)-(this.camA||0);Audio.rival(o,Math.max(r.spec.idle||900,q.rpm),d,-Math.sin(a)*Math.min(1,d/8),q.shiftT>0?0:Math.max(q.thr,.02),r.spec,dt,q.gear)} }
   setCam(dt,snap){ const c=this.car,k=this.camera,back=Input.k.back;const vd=c.u>4?Math.atan2(c.v,c.u)*(this.drift?.80:.55):0;let want=c.psi+vd;
     // in a drift the view turns a little into the bend, so that you see where the road goes
     if(this.drift&&!back&&!c.open&&c.u>4){const T=this.T;let i=c.loc.i,x=0;const L=9+c.speed*.95;while(x<L){x+=T.ds;i=T.wrap(i+1)}const q=T.D[i]*.5,e=wrapA(Math.atan2(T.X[i]+T.TZ[i]*q-c.x,T.Z[i]-T.TX[i]*q-c.z)-want);this.lk=(this.lk||0)+(clamp(e*.5,-.32,.32)*(Math.abs(e)<1.6?1:0)-(this.lk||0))*Math.min(1,dt*3.5);want+=this.lk}else if(!this.drift&&!back&&c.u>6){ // the eyes go to the apex before the car does

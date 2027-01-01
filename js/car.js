@@ -75,7 +75,7 @@ export function buildCar(cfg,opt={}){
   {const t=shared('blob',()=>new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2)),m=new THREE.Mesh(t,mat('blob'));if(!m.material.map){m.material.map=blob();m.material.needsUpdate=true}m.scale.set(I.W*2.5,1,I.hl*2.6);m.position.y=.022;m.renderOrder=1;m.name='ao';G.add(m);G.userData.ao=m}
   const low=part('susp',cfg.susp).low;body.position.y=-low*.55;const tips=[];for(const t of I.tips||[])for(const s of t[0]?[1,-1]:[1])tips.push(new THREE.Vector3(t[0]*s,t[1],t[2]));
   if(lo<2)setDirt(DU,opt.clean?{}:cfg);
-  G.userData={...G.userData,DU,setDirt:(o,k)=>{setDirt(DU,o,k);if(lo<2)setDirt(PU,o,k)},body,wheels,mats,I,pan,aF,S:I.prof?profile(I):null,cfg,low:-low*.55,zf:I.zf,zr:I.zr,hl:I.hl,W:I.W,tips,wing,lo};
+  G.userData={...G.userData,lod:lo|0,DU,setDirt:(o,k)=>{setDirt(DU,o,k);if(lo<2)setDirt(PU,o,k)},body,wheels,mats,I,pan,aF,S:I.prof?profile(I):null,cfg,low:-low*.55,zf:I.zf,zr:I.zr,hl:I.hl,W:I.W,tips,wing,lo};
   // the full car comes with its cabin; the door cards hang on the doors
   if(!lo&&!opt.bare&&I.in&&cabinReady(cfg.body)){const cab=G.userData.cab=new Cabin(cfg,G,{spec:opt.spec,vmax:opt.vmax,metric:opt.metric,cast:opt.castIn});for(const n in pan){const q=pan[n].q;if(q.userData.card){const a=cab.pick.length;cab.add(q.userData.card(),q,'trim');for(const m of cab.pick.slice(a))m.userData.panel=n}}}
   return G }

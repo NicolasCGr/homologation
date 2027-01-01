@@ -2,6 +2,8 @@
 // Also what happens when something goes wrong: a frame that fails, or a graphics card that runs out of room.
 import * as THREE from 'three';
 import {trackSvg} from './ui.js';
+import {gutMats} from './damage.js';
+import {hullOf} from './xray.js';
 const $=s=>document.querySelector(s),tick=()=>new Promise(f=>setTimeout(f,0)),frame=()=>new Promise(f=>{let d=0;const g=()=>{if(!d){d=1;f()}};requestAnimationFrame(g);setTimeout(g,60)});
 // ---- the loading screen ----
 const STAGES=[['road','Road and scenery',.24],['car','Your car',.14],['seat','Driver\'s seat',.10],['field','The other cars',.16],['pics','Pictures',.12],['mats','Materials and light',.12],['cams','Five cameras',.08],['sound','Sounds',.04]];
@@ -18,6 +20,8 @@ const isT=x=>x&&x.isTexture&&!x.isRenderTargetTexture&&!x.isDepthTexture&&(x.ima
 function pictures(root,extra=[]){ const T=new Set(),M=new Set(),see=v=>{if(isT(v))T.add(v)};root.traverse(o=>{for(const m of[].concat(o.material||[],o.customDepthMaterial||[]))if(m&&!M.has(m)){M.add(m);for(const k in m)if(m[k]&&typeof m[k]==='object')see(m[k]);if(m.uniforms)for(const k in m.uniforms)see(m.uniforms[k]?.value)}});for(const U of extra)for(const k in U||{})see(U[k]?.value);return[...T] }
 export async function prepare(g,R,step){ const r=g.renderer,S=R.scene,cam=R.camera,all=!g.lite,px=new Uint8Array(4),gl=r.getContext(),done=()=>{r.setRenderTarget(null);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)};
   // what hides for now (the detailed rivals, the see-through machinery) is prepared as well
+  const gut=new THREE.Group();if(R.dam)for(const m of gutMats()){const o=new THREE.Mesh(new THREE.PlaneGeometry(.01,.01),m);o.castShadow=o.receiveShadow=true;o.visible=false;gut.add(o)}S.add(gut);gut.position.copy(R.mesh.position);
+  if(R.dam)for(const m of[R.mesh,...(R.rivals||[]).map(r=>r.far)])if(m?.userData.I){hullOf(m.userData);await step('car','Putting your car together',1)}
   const hid=[];S.traverse(o=>{if(!o.visible&&o.name!=='ghost'){hid.push(o);o.visible=true}});
   const T=pictures(S,[R.u.U,R.mesh.userData.DU]);let t0=performance.now();for(let i=0;i<T.length;i++){try{r.initTexture(T[i])}catch(e){}if(performance.now()-t0>14){await step('pics',`Caching pictures, ${i+1} of ${T.length}`,(i+1)/T.length);t0=performance.now()}}
   const mats=(a,b)=>(n,m)=>step('mats',`Caching materials, ${n} of ${m}`,a+(b-a)*n/Math.max(1,m));
@@ -29,6 +33,7 @@ export async function prepare(g,R,step){ const r=g.renderer,S=R.scene,cam=R.came
       const cull=[];if(!i||R.fp)S.traverse(o=>{if(o.frustumCulled){cull.push(o);o.frustumCulled=false}});if(!i)for(const o of hid)if(!R.mesh.getObjectById(o.id))o.visible=true;g.draw(S,cam);done();for(const o of cull)o.frustumCulled=true;for(const o of hid)o.visible=false}
     R.setFP(0) }
   else{g.draw(S,cam)}
+  S.remove(gut);for(const o of gut.children)o.geometry.dispose();
   R.state=st;R.cam=c0;R.camA=undefined;R.shake=0;for(const o of hid)o.visible=false }
 // ---- when something goes wrong ----
 export class Guard{

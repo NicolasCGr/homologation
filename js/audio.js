@@ -1,6 +1,6 @@
 // Everything you hear. Engines are worked out live by voice.js from the parts that are fitted (tone.js);
 // this file places them around the listener, adds the room, and makes the short sounds: shifts, contact, doors, tools.
-import {Voice} from './voice.js';
+import {Voice,SHIFTS} from './voice.js';
 import {voiceCfg,levels} from './tone.js';
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,TAU=Math.PI*2;
 //            exhaust  intake  mechanics  tires and air   and how high each one reaches the ear (Hz)
@@ -10,6 +10,8 @@ const VIEW={chase:{ex:1,in:.46,me:.26,ro:.85,f:[18000,15000,12000,16000],leak:0}
   garage:{ex:.85,in:.80,me:.62,ro:.4,f:[18000,17000,15000,9000],leak:0},
   intro:{ex:1,in:.6,me:.5,ro:.4,f:[18000,17000,15000,9000],leak:0}};
 const ROOM={garage:[.95,.24,2600],city:[.70,.15,3400],open:[.42,.055,2200],dry:[.2,.0,2000]};
+// which way of changing gear a gearbox has
+const boxOf=(k,id='')=>k==='manual'?'man':k==='seq'?(id==='z8'?'zero':/^s[78]$/.test(id)?'race':'seq'):k==='dct'?'dct':id==='a5'?'drag':'auto';
 export const Audio={
   ctx:null,vol:.7,on:true,v:'garage',rm:'garage',
   init(){ if(this.ctx)return this.ctx.state==='suspended'?this.ctx.resume():0;const A=window.AudioContext||window.webkitAudioContext;if(!A)return;let c;try{c=new A({latencyHint:'interactive'})}catch(e){c=new A()}this.setup(c,c.destination) },
@@ -46,11 +48,11 @@ export const Audio={
     this.post(o,o.q);if(o.start)this.post(o,{start:1}) },
   post(o,m){ if(!o.s){Object.assign(o.q,m);return}if(o.vo){if(m.start)o.vo.start();else if(m.cfg)o.vo=new Voice(m.cfg,this.ctx.sampleRate);else Object.assign(o.vo.t,m)}else o.s.port.postMessage(m) },
   // once per picture: what the car is doing right now
-  drive(o,v,dt,wet,ground){ if(!o)return;const s=o.spec,off=v.off>.5,g=off?(v.ground?.id||'loose'):ground;const shifting=v.shiftT>0,cutT=shifting&&(v.dir??1)>0&&s.tkind!=='auto',bl=o.bl>0?(o.bl-=dt,o.ba):0;
+  drive(o,v,dt,wet,ground){ if(!o)return;const s=o.spec,off=v.off>.5,g=off?(v.ground?.id||'loose'):ground;const shifting=v.shiftT>0,cutT=shifting&&(v.dir??1)>0&&s.tkind!=='auto';
     const surf=g==='ice'||g==='snow'?3:g&&g!=='asphalt'&&g!=='concrete'&&g!=='cobble'?2:wet?1:0,lim=v.thr>.5&&v.rpm>s.redline+50&&!shifting?1:0;
-    this.post(o,{rpm:v.rpm,thr:Math.max(bl,cutT?0:shifting?v.thr*.5:v.thr),boost:v.boost||0,u:v.u||0,gear:(v.gear??0)+1,slip:Math.max(v.slip||0,(v.work||0)>.9&&Math.abs(v.u)>9&&!v.S?.16+.15*Math.min(1,((v.work||0)-.9)/.09):0),surf,rough:g==='cobble'?.6:off?.3:0,kerb:v.kerb?1:0,lim,nos:v.nosOn?1:0,brk:v.brk||0}) },
+    this.post(o,{rpm:v.rpm,thr:cutT?0:shifting?v.thr*.5:v.thr,boost:v.boost||0,u:v.u||0,gear:(v.gear??0)+1,slip:Math.max(v.slip||0,(v.work||0)>.9&&Math.abs(v.u)>9&&!v.S?.16+.15*Math.min(1,((v.work||0)-.9)/.09):0),surf,rough:g==='cobble'?.6:off?.3:0,kerb:v.kerb?1:0,lim,nos:v.nosOn?1:0,brk:v.brk||0}) },
   // another car: level by distance, place by direction, and the pitch bends as it goes by
-  rival(o,rpm,dist,pan,thr=1,spec,dt=.016){ if(!o)return;const t=this.ctx.currentTime;
+  rival(o,rpm,dist,pan,thr=1,spec,dt=.016,gear=0){ if(!o)return;const t=this.ctx.currentTime;if(spec===o.spec&&gear!==o.gr&&o.gr>=0&&dist<90&&spec.gears?.[gear])this.post(o,{sh:{k:boxOf(spec.tkind,spec.cfg?.trans),up:gear>o.gr?1:-1,r:spec.gears[gear]/spec.gears[o.gr],L:Math.max(.5,thr)}});o.gr=gear;
     if(spec&&spec!==o.spec){ if(!o.sw){o.sw=.18}o.sw-=dt;o.out?.gain.setTargetAtTime(0,t,.04);if(o.sw>0)return;o.sw=0;o.spec=spec;o.cfg=levels(voiceCfg(spec,1),Voice);this.post(o,{cfg:o.cfg});o.d0=dist }
     const w=clamp(((o.d0??dist)-dist)/Math.max(.004,dt),-90,90);o.d0=dist;o.w=(o.w||0)+(w-(o.w||0))*Math.min(1,dt*6);this.post(o,{rpm:rpm*(343/(343-o.w)),thr,boost:thr,gear:3,u:20});
     if(o.out){o.out.gain.setTargetAtTime(clamp(1.25/(1+dist*.13)-.05,0,.8)*(this.v==='seat'?.5:1)*this.mix.R,t,.06);o.lp.frequency.setTargetAtTime((this.v==='seat'?1400:1200+11000/(1+dist*.045)),t,.1);if(o.pan.pan)o.pan.pan.setTargetAtTime(clamp(pan,-.9,.9),t,.05)} },
@@ -79,23 +81,17 @@ export const Audio={
   // the engine dies: it chugs, misses and stands still
   stall(o){ if(!o||!this.ctx)return;this.post(o,{thr:0,rpm:260});setTimeout(()=>{if(o.live&&o.out)o.out.gain.setTargetAtTime(.0,this.ctx.currentTime,.5)},900);this.burst('highpass',2600,.6,.10,1.8,.5) },
   scrape(){ this.burst('bandpass',1900,1.6,.10,.14);this.hit('plastic',.08,1.3) },
-  // every gearbox changes gear in its own way
-  // ---- gear changes. Each is a small story in time, told by the parts that really touch ----
-  // o: trans (part id), shifter (S_gate...), load 0..1, d: how long the change takes, cross: the lever changes plane
-  // the same, straight from a car: g0 and g1 are the gears
-  change(s,g0,g1,load=.6,d){ const k=s.cfg||{},H=s.tkind==='manual';this.shift(s.tkind,g1>=g0?1:-1,{trans:k.trans,shifter:k.shifter?'S_'+({stock:'stock',wood:'wood'}[k.shifter]||k.shifter):'S_stock',load,d:d||clamp(s.shift*1.35,.30,.62),cross:H&&(g0>>1)!==(g1>>1)}) },
-  shift(kind,up=1,o={}){ if(!this.ctx)return;const k=kind===true||kind===1?'seq':kind||'manual',seat=this.v==='seat',gar=this.v==='garage',near=seat||gar||this.v==='near',L=clamp(o.load??.6,0,1),d=o.d||.42,E=this.main,sh=o.shifter||'S_stock',hand=(near?1:.62),low=seat?1.15:.85;
-    if(k==='manual'){ const g=sh==='S_gate'?'gate':/S_(short|pistol|tall|link)/.test(sh)?'steel':'soft';
-      this.play('pedal',.20*hand,1,0);this.play('out_'+g,.30*hand,up>0?1:.94,d*.20);if(o.cross)this.play(g==='gate'?'slide_gate':'slide',.050*hand,1,d*.34);this.play('synchro',(.034+.022*L)*hand,up>0?1:1.18,d*.50);this.play('in_'+g,.46*hand,up>0?1:1.05,d*.66);this.play('takeup',(.12+.26*L)*low,1,d*.93);if(up<0)this.blip(.16,.55) }
-    else if(k==='seq'){ const zero=o.trans==='z8',air=zero||/^s[78]$/.test(o.trans||'');
-      if(zero){this.play('seam',.34*hand,up>0?1:.92,0);this.play('takeup',.10*low*L,1.5,.012)}
-      else{ this.play('drum',.22*hand,1,0);this.play(up>0?'dogs':'dogs2',(.34+.16*L)*(near?1:.78),up>0?1:.93,.022);this.play('takeup',(.14+.34*L)*low,1.12,.030);if(!air){this.play('out_steel',.16*hand,1.1,.0);this.play('in_steel',.20*hand,.92,.115)} }
-      if(air)this.play('air',(gar?.085:near?.065:.028),up>0?1:1.08,.052);if(up>0&&L>.45)this.burst_(2,zero?.4:1);if(up<0)this.blip(.13,.75) }
-    else if(k==='dct'){ this.play('paddle',near?.13:.03,1,0);this.play('hydro',.22*low,up>0?1:1.12,.016);this.play('takeup',(.04+.12*L)*low,1.35,.034);if(up>0&&L>.62)this.burst_(1,1);if(up<0)this.blip(.15,.6) }
-    else{ const race=o.trans==='a5';if(race){this.play('hydro',.26*low,.92,0);this.play('takeup',(.20+.36*L)*low,.95,.026);this.play('dogs2',.07*hand,.72,.030);if(up>0&&L>.6)this.burst_(1,.6)}else{this.play('hydro',.20*low,.84,0);this.play('takeup',(.05+.14*L)*low,.82,.05)} } },
-  // the engine's own part in it: a short gap in the spark lets fuel burn in the pipes, and on the way down the computer opens the throttle for a moment
-  burst_(k){ if(this.main)this.post(this.main,{brap:k}) },
-  blip(t,a){ if(this.main){this.main.bl=t;this.main.ba=a} },
+  // ---- gear changes ----
+  // What you hear is the engine: voice.js takes the spark away, drops the note and lets the exhaust bang. From the gearbox itself comes a dull thump
+  // through the floor, and in the driver's seat the lever or the paddle. Outside, behind the car, none of that reaches you.
+  // o: trans (part id), shifter (S_gate...), load 0..1, d: how long the hand takes, T: how long the engine waits, r: ratio of the two gears
+  change(s,g0,g1,load=.6,d){ const k=s.cfg||{},G=s.gears||[];this.shift(s.tkind,g1>=g0?1:-1,{trans:k.trans,shifter:k.shifter?'S_'+({stock:'stock',wood:'wood'}[k.shifter]||k.shifter):'S_stock',load,d:d||clamp(s.shift*1.35,.30,.62),T:s.tkind==='manual'?s.shift:0,r:G[g0]&&G[g1]?G[g1]/G[g0]:0}) },
+  shift(kind,up=1,o={}){ if(!this.ctx)return;const k=kind===true||kind===1?'seq':kind||'manual',V=this.v,hand=V==='seat'?1:V==='garage'?.9:V==='near'?.35:0,low=V==='seat'?1:V==='garage'?.75:V==='near'?.6:.34,L=clamp(o.load??.6,0,1),d=o.d||.42,sh=o.shifter||'S_stock',id=o.trans||'',
+      K=boxOf(k,id),P=SHIFTS[K][up>0?'up':'dn'],T=K==='man'?o.T||d*.9:P[0];
+    if(this.main&&o.r)this.post(this.main,{sh:{k:K,up,r:o.r,L,T}});
+    if(K==='man'){ const g=sh==='S_gate'?'gate':/S_(short|pistol|tall|link)/.test(sh)?'rod':'bush';this.play('floor',.10*hand,1.2,.01);this.play(g+'_out',.26*hand,1,d*.22);this.play(g+'_in',.50*hand,up>0?1:.95,d*.64);this.play('thump',(.10+.30*L)*low,1.05,T*.96) }
+    else{ const g={seq:[.30,.34],race:[.36,.30],zero:[.12,.14],dct:[.05,.20],auto:[0,.10],drag:[.10,.40]}[K];if(k!=='auto')this.play('paddle',.045*hand*(V==='seat'?1:.5),1,0);
+      if(g[0])this.play('dogs',g[0]*hand*(.5+.5*L),up>0?1:.94,K==='dct'?.01:T*.55);this.play('thump',g[1]*low*(.25+.75*L)*(up>0?1:.6),K==='race'?1.12:1,T) } },
   // the high-voltage side of a hybrid wakes up: two heavy relays, and the electronics between them charge with a rising note
   hv(at=0){ if(!this.ctx)return;this.play('relay',.24,1,at);this.tone_(at+.03,420,1650,.42,.018);this.play('relay',.30,.88,at+.46) },
   tone_(at,f1,f2,d,g){const c=this.ctx,t=c.currentTime+at,o=c.createOscillator(),a=c.createGain();o.type='triangle';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(g,t+d*.3);a.gain.exponentialRampToValueAtTime(.0006,t+d);o.connect(a);a.connect(this.out());o.start(t);o.stop(t+d+.02)},
@@ -103,19 +99,20 @@ export const Audio={
   // One sound, three slightly different takes. Every line is a contact: [when, how hard, material, grit]
   gear(id){ const G=this.gb||(this.gb={});if(G[id])return G[id];const c=this.ctx,sr=c.sampleRate,
       // what rings: [Hz, loudness, decay per second]. The case is the gearbox and the tunnel it hangs in
-      M={case:[[88,.9,27],[171,.6,36],[263,.42,44]],shaft:[[44,1,19],[83,.75,27],[136,.42,36],[232,.2,52]],soft:[[158,.9,44],[334,.7,62],[820,.42,95],[1690,.2,150]],steel:[[196,.75,46],[517,.8,70],[1484,.85,96],[2960,.58,132],[4730,.26,185]],
-        gate:[[214,.5,50],[1240,.55,72],[2154,.85,40],[3487,.95,46],[5236,.72,60],[7910,.42,88]],dog:[[118,1,30],[232,.95,40],[487,.95,54],[905,.85,70],[1632,.95,86],[2744,.72,104],[4350,.40,136],[6210,.20,175]],tick:[[1910,.6,185],[3720,.55,235],[6100,.25,300]],pad:[[62,1,40],[121,.45,54]],click:[[3120,.7,250],[5420,.55,330],[8200,.2,400]],oil:[[74,1,36],[143,.55,50],[214,.25,60]],relay:[[186,.8,60],[742,.7,95],[1980,.8,140],[3650,.5,190]]},
+      // nothing here is allowed to ring: levers sit in rubber and nylon, gears in oil, and all of it behind a carpet. Two or three knocks per second long
+      M={floor:[[58,1,34],[91,.7,44],[139,.4,62]],knock:[[128,1,70],[224,.7,95],[371,.36,130]],bush:[[176,1,95],[318,.55,130],[640,.18,200]],rod:[[205,1,100],[437,.7,140],[905,.34,210],[1720,.12,300]],gate:[[232,.8,95],[618,.8,140],[1310,.55,200],[2380,.28,280]],relay:[[186,.8,70],[540,.5,130],[1180,.3,200]]},
       // grit: [loudness, decay, from Hz, to Hz, attack s]
-      S={pedal:[[0,1,'pad',[.12,60,90,700,.006]]],out_soft:[[0,.7,'soft',[.22,210,500,3600]]],out_steel:[[0,.7,'steel',[.34,290,1300,8500]],[.0062,.18,'tick']],out_gate:[[0,.62,'gate',[.36,260,1800,12000]],[.0074,.30,'gate']],
-        in_soft:[[0,1,'soft',[.26,150,300,3200]],[.0115,.30,'soft'],[.001,.5,'case']],in_steel:[[0,1,'steel',[.42,220,900,9000]],[.0092,.36,'steel',[.16,300,2000,9000]],[.001,.5,'case']],in_gate:[[0,.9,'gate',[.46,200,1500,13000]],[.0105,.52,'gate',[.2,260,2500,13000]],[.024,.16,'gate'],[.001,.42,'case'],[.0005,.5,'steel']],
-        slide:[[0,.25,null,[.5,34,900,4200,.022]]],slide_gate:[[0,.4,null,[.6,30,2200,9500,.018]],[.020,.10,'gate'],[.041,.13,'gate']],synchro:[[0,1,null,[.8,30,620,2300,.020]],[.004,.10,'case']],takeup:[[0,1,'shaft',[.06,40,40,320,.004]],[.031,.34,'shaft']],
-        drum:[[0,.7,'tick',[.4,300,1800,9000]],[.013,.5,'tick'],[.0135,.35,'case']],dogs:[[0,1,'dog',[.9,165,800,12500]],[.0068,.55,'dog',[.4,210,1500,12000]],[.0152,.24,'dog'],[.0005,.9,'case']],dogs2:[[0,.7,'dog',[.7,175,800,11000]],[.0105,.95,'dog',[.6,180,900,11500]],[.0235,.34,'dog'],[.011,.8,'case']],
-        seam:[[0,.8,'steel',[.5,300,1600,12000]],[.0032,.55,'tick'],[.001,.35,'case']],air:[[0,.35,'click'],[.004,.8,null,[.9,26,2300,10500,.012]]],paddle:[[0,.8,'click',[.2,420,2500,12000]],[.041,.5,'click',[.14,420,2500,12000]]],hydro:[[0,1,'oil',[.42,58,130,1250,.010]],[.021,.3,'oil']],relay:[[0,1,'relay',[.5,210,700,8000]],[.0085,.4,'relay'],[.001,.4,'case']]}[id];
+      S={floor:[[0,1,'floor',[.3,60,50,300,.010]]],thump:[[0,1,'floor',[.85,38,32,190,.005]],[.034,.30,'floor',[.4,50,40,160,.008]]],dogs:[[0,1,'knock',[.8,85,90,1100,.0015]],[.0005,.5,'floor'],[.013,.35,'knock',[.5,110,90,900,.002]]],
+        bush_out:[[0,.8,'bush',[.5,120,110,900,.003]]],bush_in:[[0,1,'bush',[.7,95,110,1000,.0025]],[.002,.6,'floor']],rod_out:[[0,.8,'rod',[.6,150,150,1700,.0015]]],rod_in:[[0,1,'rod',[.8,120,140,1900,.0012]],[.002,.6,'floor']],
+        gate_out:[[0,.7,'gate',[.55,190,260,3600,.0008]]],gate_in:[[0,1,'gate',[.7,150,220,3400,.0008]],[.007,.35,'rod'],[.002,.55,'floor']],paddle:[[0,1,'bush',[.6,260,500,2600,.0006]],[.048,.35,null,[.5,300,500,2400,.0006]]],relay:[[0,1,'relay',[.4,210,500,4000]],[.0085,.3,'relay'],[.001,.5,'floor']]}[id];
     let seed=id.length*7919+id.charCodeAt(0)*131+17;const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
     return G[id]=[0,1,2].map(v=>{ const n=sr*.42|0,b=c.createBuffer(1,n,sr),D=b.getChannelData(0);for(const[t0,A,m,gr]of S){const i0=(t0*(1+.10*(R()-.5))*sr)|0;
         if(m)for(const[f,g,k]of M[m]){const w=TAU*f*(1+.022*(R()-.5))/sr,p=(R()-.5)*.6,q=Math.exp(-k*(1+.12*(R()-.5))/sr),a0=A*g*(.82+.36*R());let e=a0;const rise=sr*.00035;for(let i=0;i+i0<n&&e>.0006;i++){D[i0+i]+=Math.sin(w*i+p)*e*(i<rise?i/rise:1);e*=q}}
         if(gr){const[g,k,lo,hi,at=.0004]=gr,a1=1-Math.exp(-TAU*Math.min(hi,sr*.45)/sr),a2=1-Math.exp(-TAU*lo/sr);let y1=0,y2=0,y3=0,y4=0;const up=at*sr;for(let i=0;i+i0<n;i++){const e=(i<up?i/up:1)*Math.exp(-k*Math.max(0,i-up)/sr);if(e<.0008&&i>up)break;y1+=(R()*2-1-y1)*a1;y3+=(y1-y3)*a1;y2+=(y3-y2)*a2;y4+=(y3-y2-y4)*a2;D[i0+i]+=(y3-y2-y4)*e*g*A*1.9}}}
       let m=0;for(let i=0;i<n;i++)m=Math.max(m,Math.abs(D[i]));for(let i=0;i<n;i++)D[i]*=.92/m*Math.min(1,(n-i)/500);return b }) },
+  // the pressure washer: an electric pump on the floor, water torn apart at the nozzle, and the drumming where it lands. on: -1 puts it away
+  washer(on,car){ const c=this.ctx;if(!c)return;let w=this.wn;if(!w){if(on<=0)return;const G=()=>{const g=c.createGain();g.gain.value=0;return g},F=(t,f,q)=>{const b=c.createBiquadFilter();b.type=t;b.frequency.value=f;b.Q.value=q;return b},N=(r)=>{const s=c.createBufferSource();s.buffer=this.noise;s.loop=true;s.playbackRate.value=r;s.start(0,Math.random());return s},O=(t,f)=>{const o=c.createOscillator();o.type=t;o.frequency.value=f;o.start();return o};w=this.wn={src:[],p:G(),h:G(),l:G(),b:G()};const o1=O('sawtooth',98),o2=O('sawtooth',147.4),lp=F('lowpass',520,.8),n1=N(1),n2=N(.83),n3=N(.5);w.src=[o1,o2,n1,n2,n3];w.o=[o1,o2];o1.connect(lp);o2.connect(lp);lp.connect(w.p);const hp=F('highpass',2300,.5),lp2=F('lowpass',9500,.5);n1.connect(hp);hp.connect(lp2);lp2.connect(w.h);const bp=F('bandpass',980,.55);n2.connect(bp);bp.connect(w.l);const bq=F('lowpass',210,.9);n3.connect(bq);bq.connect(w.b);for(const g of[w.p,w.h,w.l,w.b])g.connect(this.out())}
+    const t=c.currentTime,S=(g,v,k)=>g.gain.setTargetAtTime(v,t,k),r=.82+.36*Math.random();S(w.p,on>0?.050:0,on>0?.09:.16);for(const[i,o]of w.o.entries())o.frequency.setTargetAtTime((on>0?[98,147.4]:[40,60])[i],t,on>0?.10:.25);S(w.h,on>0?.085*(car?1.1:.9):0,.03);S(w.l,on>0&&car?.20*r:on>0?.045*r:0,.035);S(w.b,on>0&&car?.34*r:0,.04);if(on<0){this.wn=null;setTimeout(()=>{for(const s of w.src)try{s.stop();s.disconnect()}catch(e){}for(const g of[w.p,w.h,w.l,w.b])g.disconnect()},900)} },
   beep(go){this.tone(go?880:440,go?.55:.18,.2,'triangle')},
   click(){this.tone(620,.05,.05,'triangle',420)},
   cash(){[880,1175,1568].forEach((f,i)=>setTimeout(()=>this.tone(f,.16,.08,'triangle'),i*70))},

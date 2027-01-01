@@ -1,6 +1,6 @@
 // Turns a list of parts into the numbers that drive the car: torque curve, mass, grip, aero, gearing.
 import {ENG,BODY,part,factory} from './parts.js';
-export const RHO=1.225,G=9.81,SIDEG=1.08;
+export const RHO=1.225,G=9.81,SIDEG=1.30;
 const clamp=(x,a,b)=>x<a?a:x>b?b:x;
 const ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 export const HP=745.7, LBFT=.7376, MPH=2.23694, PSI=14.7;
