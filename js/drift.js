@@ -1,5 +1,5 @@
-// Drift scoring. Every corner is marked out of 100 for how good the slide was: angle, line and speed.
-// Sliding anywhere else is worth nothing, so it does not matter how often you do it. The run is the average of all corners.
+// Drift scoring. Every corner is marked out of 100 for how good the slide was: angle, line and speed. Together they are worth 60 points.
+// The other 40 are for style: how much of the whole lap the car is sideways, anywhere on the road, at a good angle and speed.
 import {corners} from './coach.js';
 import {ground} from './slide.js';
 const D=180/Math.PI,G=9.81,clamp=(x,a,b)=>x<a?a:x>b?b:x;
@@ -9,22 +9,29 @@ export const medalFor=score=>{const s=Math.round(score);return s>=LIMIT[4]?4:s>=
 export const GRADES=[[90,'Perfect'],[75,'Great'],[60,'Good'],[40,'Fair'],[0,'Weak']];
 export const gradeOf=s=>GRADES.find(g=>s>=g[0])[1];
 export const WEIGHT={angle:35,line:40,speed:25};
-export const GREEN=[29,56]; // full marks for angle, in degrees
+export const CORNERS=60,STYLE=40; // points for the corners and for the rest of the lap
+// sideways for this share of the lap (more of it on loose ground) earns all the style points; hitting something costs the last stretch, in meters; from and to which speed they count, in m/s
+export const FLOW={full:.52,loose:.66,v0:9,v1:17,hit:60};
+export const GREEN=[25,56]; // full marks for angle, in degrees
 // all-wheel drive slides flatter, front-wheel drive flatter still, and the judges know it
-export const greenOf=ch=>!ch?GREEN:ch.fwd?[13,38]:ch.awd?[20,46]:GREEN;
+export const greenOf=ch=>!ch?GREEN:ch.fwd?[13,38]:ch.awd?[18,46]:GREEN;
 const angleMark=(a,g)=>{const lo=g[0]*.36;return a<=lo?0:a<g[0]?(a-lo)/(g[0]-lo):a<=g[1]?1:clamp(1-(a-g[1])/36,.2,1)};
 export class DriftScore{
-  constructor(T,o={}){ this.T=T;this.laps=o.laps||1;const Q=ground(T.def.surf),m=x=>Math.round(x/T.ds),N=T.N,sc=this.sc=T.def.sc||1;
+  constructor(T,o={}){ this.T=T;this.laps=o.laps||1;this.need=T.def.surf?FLOW.loose:FLOW.full;const Q=ground(T.def.surf),m=x=>Math.round(x/T.ds),N=T.N,sc=this.sc=T.def.sc||1;
     this.zones=[];this.C=o.noZones?[]:corners(T).filter(c=>c.sev<=4).sort((a,b)=>a.i0-b.i0).map((c,k)=>{const n=((c.i1-c.i0)%N+N)%N,lead=m(10*sc),w=T.hw,mid=T.wrap(c.i0+Math.round(n*ZONE[2]));
       // blue: the inside, around the middle of the bend. orange: the outside, on the way out
       const zi={a:T.wrap(mid-m(8*sc)),n:m(16*sc),side:c.dir,in:1,k},zo={a:T.wrap(c.i1+m(OUT[0]*sc)),n:m(OUT[1]*sc),side:-c.dir,in:0,k};this.zones.push(zi,zo);const R=c.R+w*.25;
       return {k,c,zi,zo,a:T.wrap(c.i0-lead),len:lead+n+m(Math.max(15,OUT[0]+OUT[1])*sc),c0:lead+Math.round(n*.10),c1:lead+Math.round(n*.88),vr:Math.sqrt(Q.ref*G*R),last:-1e9,on:0}});
-    this.n=this.C.length*this.laps;this.marks=[];this.sum=0;this.cur=null;this.p=0;this.s0=null;this.ang=0;this.on=false;this.zone=null;this.t=0;this.gap=9;this.side=0;this.sideT=0;this.links=0;this.maxLinks=0;this.long=0;this.top=0;this.ev=[] }
-  get avg(){return this.marks.length?this.sum/this.marks.length:0}
-  get total(){return this.n?this.sum/Math.max(this.n,this.marks.length):0}
+    this.n=this.C.length*this.laps;this.marks=[];this.sum=0;this.cur=null;this.p=0;this.s0=null;this.ang=0;this.on=false;this.zone=null;this.t=0;this.gap=9;this.side=0;this.sideT=0;this.links=0;this.maxLinks=0;this.long=0;this.top=0;this.flow=0;this.ev=[] }
+  // style, from 0 to 1: so far, and for the whole run
+  get style(){return this.p>40?clamp(this.flow/(this.p*this.need),0,1):0}
+  get styleAll(){return clamp(this.flow/(Math.max(this.p,this.T.L*this.laps)*this.need),0,1)}
+  get avg(){return (this.marks.length?this.sum/this.marks.length*CORNERS/100:0)+this.style*STYLE}
+  get total(){return this.n?this.sum/Math.max(this.n,this.marks.length)*CORNERS/100+this.styleAll*STYLE:0}
   step(dt,c){ const T=this.T,b=Math.atan2(c.v,Math.max(1,c.u))*D,ab=Math.abs(b),V=c.speed,lc=c.loc;this.ang=c.w>.25||ab>9?b:b*.5;const sl=c.w>.3&&ab>10&&ab<100&&V>5&&c.off<.5&&!c.rev;this.on=sl;this.zone=null;
     const s=lc.s;let d=this.s0===null?0:s-this.s0;if(d>T.L/2)d-=T.L;if(d<-T.L/2)d+=T.L;this.s0=s;this.p+=d;d=Math.max(0,Math.min(d,3));
-    const hit=this.cr!==undefined&&c.crashes!==this.cr;this.cr=c.crashes;
+    const hit=this.cr!==undefined&&c.crashes!==this.cr;this.cr=c.crashes;if(hit)this.flow=Math.max(0,this.flow-FLOW.hit);
+    if(sl)this.flow+=angleMark(ab,this.green||(this.green=greenOf(c.ch)))*clamp((V-FLOW.v0)/(FLOW.v1-FLOW.v0),0,1)*d;
     // one slide after another without straightening up
     if(sl){this.gap=0;this.t+=dt;this.long=Math.max(this.long,this.t);this.top=Math.max(this.top,ab);const q=Math.sign(b);if(q===this.side)this.sideT+=dt;else if(ab>15&&(!this.side||this.sideT>.5)){this.sideT=0;if(this.side){this.links++;this.maxLinks=Math.max(this.maxLinks,this.links);this.ev.push(['link',this.links])}this.side=q}}
     else if((this.gap+=dt)>1.25||hit){this.side=0;this.links=0;this.t=0;this.sideT=0}
@@ -42,7 +49,7 @@ export class DriftScore{
   judge(k){ k.on=0;k.last=this.p;const q=this.parts(k,1),link=k.link&&k.slid?5:0;let score=q.angle*WEIGHT.angle+q.line*WEIGHT.line+q.speed*WEIGHT.speed;score=k.crash?0:Math.min(100,score+(score>30?link:0));const m={k:k.k,score,...q,link:!!link&&score>30,crash:k.crash,slid:k.slid,vr:k.vr};this.marks.push(m);this.sum+=score;this.ev.push(['corner',m]) }
   bank(){ for(const k of this.C)if(k.on)this.judge(k) }
   // what the whole run was like, and where the most points went missing
-  summary(){ const M=this.marks,n=Math.max(1,M.length),a=q=>M.reduce((s,m)=>s+(m.crash?0:m[q]),0)/n,p={angle:a('angle'),line:a('line'),speed:a('speed')};const miss=Object.keys(p).map(k=>[k,(1-p[k])*WEIGHT[k]]).sort((x,y)=>y[1]-x[1])[0][0];return {...p,miss,crash:M.filter(m=>m.crash).length,none:M.filter(m=>!m.slid).length,blue:M.filter(m=>m.blue>=.5).length,orange:M.filter(m=>m.orange>=.5).length,best:Math.max(0,...M.map(m=>m.score)),marks:M} }
+  summary(){ const M=this.marks,n=Math.max(1,M.length),a=q=>M.reduce((s,m)=>s+(m.crash?0:m[q]),0)/n,p={angle:a('angle'),line:a('line'),speed:a('speed')};p.style=this.styleAll;const miss=[...Object.keys(WEIGHT).map(k=>[k,(1-p[k])*WEIGHT[k]*CORNERS/100]),['style',(1-p.style)*STYLE]].sort((x,y)=>y[1]-x[1])[0][0];return {...p,miss,crash:M.filter(m=>m.crash).length,none:M.filter(m=>!m.slid).length,blue:M.filter(m=>m.blue>=.5).length,orange:M.filter(m=>m.orange>=.5).length,best:Math.max(0,...M.map(m=>m.score)),marks:M} }
 }
 // where the painted zones start, as a share of half the road, and how far into the bend the blue one is; and which share of the reference speed earns nothing and everything
 export const ZONE=[.24,.24,.58],SPEED=[.80,1.14];

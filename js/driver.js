@@ -7,6 +7,7 @@ import {canvas,rng} from './tex.js';
 import {reliefFrom,sand,grain} from './surf.js';
 import {weave,suedeM} from './trim.js';
 import {inCabin} from './cablight.js';
+const PADBACK=-.0285,PADR=.0088; // the back of a shift paddle in the axes of the wheel, and half a gloved fingertip
 const PK='assets/arms.png',V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),M4=THREE.Matrix4,Q4=THREE.Quaternion,clamp=(x,a,b)=>x<a?a:x>b?b:x,lerp=(a,b,t)=>a+(b-a)*t,ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},PI=Math.PI;
 export const loadArms=()=>loadPack(PK);
 export const armsReady=()=>!!packNow(PK);
@@ -126,7 +127,9 @@ export class Arms{
       _a.set(Math.cos(ph)*ro*sx,Math.sin(ph)*ro,h.lift*.030);_q.setFromAxisAngle(_z.set(0,0,1),(h.off+(h.s>0?-up:up))*sx);this.wf||(this.wf=V());const wq=_r.copy(W.quaternion),wp=_b.copy(W.position);if(h.left){wq.y*=-1;wq.z*=-1;wp.x*=-1}
       _a.applyQuaternion(wq).add(wp);_q.premultiply(wq);const g=this.P.grip;{_c.copy(h.el).sub(_a).applyQuaternion(_p4.copy(_q).invert());const want=clamp(Math.atan2(_c.x,Math.max(_c.z,.02))*.92,-1.25,.75)-.576;h.ro+=(clamp(want,-1.55,.12)-h.ro)*Math.min(1,dt*14);_q.multiply(_p4.setFromAxisAngle(_c.set(0,1,0),h.ro))}h.pos.copy(g.t).applyQuaternion(_q).add(_a);h.rot.copy(_q).multiply(g.q);
       let wG=1-Math.min(1,h.open),wO=h.open,wK=0,kind='knob',wP=0;
-      if(!man&&on&&(st.dir>0?h===r:h===l)){wP=Math.sin(PI*Math.min(1,st.shift*1.2));wG*=1-wP}
+      // Paddles: two fingers rest on the back of the blade while the hand holds the rim, and pull it for a change. When the hand is somewhere else on the rim, they close round it
+      if(cab.pads){const mine=on&&(st.dir>0?h===r:h===l),far=Math.abs(h.off-(cab.pads[0].P.col?0:a)),rest=h.rel>0||far>.30||h===r&&lv>.05?0:1;h.pr=(h.pr||0)+(rest-(h.pr||0))*(1-Math.exp(-dt*(mine?40:9)));wP=h.pr*(1-Math.min(1,h.open));wG*=1-wP}
+      else if(!man&&on&&(st.dir>0?h===r:h===l)){wP=Math.sin(PI*Math.min(1,st.shift*1.2));wG*=1-wP}
       if(h===r&&lv>.001){ // to the lever and back
         const useH=this.hb>=this.sh&&hbg,k=E(lv),root=cab.root;root.updateWorldMatrix(true,false);const inv=root.getWorldQuaternion(new Q4()).invert();let p;
         if(useH&&cab.hyd){hbg.updateWorldMatrix(true,false);_a.set(0,-.010,.225-.040);hbg.localToWorld(_a);root.worldToLocal(_a);hbg.getWorldQuaternion(_q);_q.premultiply(inv).multiply(_r.setFromAxisAngle(_z.set(0,0,1),-.60)).multiply(QL);p=this.P.fist;kind='fist'}
@@ -150,7 +153,13 @@ export class Arms{
     for(let i=0;i<this.R.length;i++){const q=h.q[i],a=A[i];let x=a.x*wG,y=a.y*wG,z=a.z*wG,w=a.w*wG;for(const[b,k]of[[B[i],wO],[C[i],wK],[D[i],wP]])if(k>0){const g=a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w<0?-k:k;x+=b.x*g;y+=b.y*g;z+=b.z*g;w+=b.w*g}q.set(x,y,z,w).normalize();
       if(i>0&&i<13&&wO>.05){const f=(i-1)/3|0;_q.setFromAxisAngle(_y.set(0,1,0),-.05*wO*Math.sin(t*3.1+f*1.3));q.multiply(_q)}
       const r=this.R[i];if(r.p<0)W[i].compose(h.pos,_q.copy(h.rot).multiply(q),ONE);else{_m.compose(r.o,q,ONE);W[i].multiplyMatrices(W[r.p],_m)}}
+    if(wP>.02&&this.cab.pads)this.onPad(h,wP);
     for(let i=0;i<this.R.length;i++){_m.multiplyMatrices(W[i],this.R[i].inv);if(h.left)_m.premultiply(FLIP);h.hand.set(i,_m)} }
+  // index and middle finger: bent at the knuckle until the tip lies on the back of the paddle, wherever the paddle is right now
+  onPad(h,w){ const d=this.cab.pads[h.left?1:0],W=h.w,J=this.J.bones,g=d.g,root=this.cab.root;g.updateWorldMatrix(true,false);const M=this.pm||(this.pm=new M4());M.copy(root.matrixWorld).invert().multiply(g.matrixWorld).invert();
+    const B=d.P.p,tip=b=>{const t=J[b+2];_c.set(t[5]-t[2],t[6]-t[3],t[7]-t[4]).applyMatrix4(W[b+2]);if(h.left)_c.x*=-1;_c.applyMatrix4(M);return _c},run=b=>{for(let i=b;i<b+3;i++){const r=this.R[i];_m.compose(r.o,h.q[i],ONE);W[i].multiplyMatrices(W[r.p],_m)}};
+    for(let f=0;f<2;f++){const b=1+3*f,q0=(this.q0||(this.q0=new Q4())).copy(h.q[b]),t=PADBACK-PADR-B[2];let z0=tip(b).z;const x=_c.x+B[0],y=_c.y+B[1];if(x<.070||x>.160||y<-.090||y>.130)continue;
+      let a=0,a1=.06;const at=v=>{h.q[b].copy(q0).multiply(_q.setFromAxisAngle(_y.set(0,1,0),v));run(b);return tip(b).z};for(let n=0;n<4;n++){const z1=at(a1),k=(z1-z0)/(a1-a||1e-4);if(Math.abs(k)<1e-4)break;const a2=clamp(a1+(t-z1)/k,-.7,.7);a=a1;z0=z1;if(Math.abs(a2-a1)<.002)break;a1=a2}at(a1*w);(h.pa||(h.pa=[]))[f]=a1} }
   // two bones from A to B that bend toward pole, and the cloth over them. u: the way the end turns away
   limb(sk,A,B,a,b,th,pole,u){ const d=_d.subVectors(B,A),l=Math.min(d.length(),(a+b)*.9985);d.normalize();const x=(a*a-b*b+l*l)/(2*l),h=Math.sqrt(Math.max(a*a-x*x,0));_p.copy(pole).addScaledVector(d,-pole.dot(d)).normalize();const E=_e.copy(A).addScaledVector(d,x).addScaledVector(_p,h);
     const z=_c.subVectors(B,E).normalize(),y=_y.subVectors(A,E);const co=clamp(y.dot(z)/y.length(),-1,1),k=PI-Math.acos(co);y.addScaledVector(z,-y.dot(z)).normalize();const X=_b.crossVectors(y,z);_m.makeBasis(X,y,z).setPosition(E);

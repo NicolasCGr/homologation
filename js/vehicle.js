@@ -3,8 +3,9 @@ import {G,RHO,HP,SIDEG,torqueAt,psiAt,muAxle,lateral,onSurface,gripMap} from './
 import {locate} from './track.js';
 import {slideStep,slideChar,initSlide,bend} from './slide.js';
 const clamp=(x,a,b)=>x<a?a:x>b?b:x, ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
-const lerp_=(a,b,t)=>a+(b-a)*t;
-const shape=x=>Math.sin(1.5*Math.atan(1.732*x));
+const mix=(a,b,t)=>a+(b-a)*t;
+// how much of its grip a tire gives at this slip (1 is the peak). Dragged right across the road it only scrubs, and holds clearly less than rolling
+const shape=x=>{const a=Math.abs(x),q=Math.sin(1.5*Math.atan(1.732*a))*(a>2.4?1-.14*ss(2.4,6,a):1);return x<0?-q:q};
 const RAD=Math.PI/180;
 // SIDE: side grip on the track against the figure in the parts list. TRAIL: how much of the turning is kept when you brake into a bend with everything pressed
 export const SIDE=SIDEG,TRAIL=.86,KEY={more:1.25,plus:.16,calm:.85,look:.8,edge:3,rel:5,rel0:8.5,use:.4,weak:.5,damp:14};
@@ -61,7 +62,7 @@ export class Vehicle{
       if(k>.0025){ const vo=-sg*((Math.sin(this.psi)*lc.tz-Math.cos(this.psi)*lc.tx)*u+(Math.cos(this.psi)*lc.tz+Math.sin(this.psi)*lc.tx)*this.v),room=Math.max(.6,hw-ESC.edge+lc.d*sg),kk=k/(1+k*Math.min(room,3)*.5);
         const need=(u*u*kk+(vo>0?vo*vo/(2*room):0))/aCap;if(need>ESC.a){thr*=clamp(1-(need-ESC.a)*ESC.cut,0,1);if(need>ESC.b)brk=Math.max(brk,clamp((need-ESC.b)*ESC.brk,0,ESC.max));this.escOn=clamp((need-ESC.a)*3,0,1)} } }
     // reverse: stop first, then keep holding the brake for a moment (or press it again)
-    if(u<.5&&brk>.1&&thr<.1&&!inp.hold){ this.revT+=dt; if(this.revT>.6||(this.brkUp&&this.revT>.02)) this.rev=1 } else if(!this.rev) this.revT=0;
+    if(u<.5&&(u<-.5||Math.abs(this.v)<.8)&&brk>.1&&thr<.1&&!inp.hold){ this.revT+=dt; if((o.auto&&this.revT>.6)||(this.brkUp&&this.revT>.02)||this.askR>0) this.rev=1 } else if(!this.rev) this.revT=0;
     this.brkUp=brk<.05&&au<.5?1:brk>.1&&u>1?0:this.brkUp; if(thr>.1||inp.hold){this.rev=0;this.brkUp=0} if(this.rev&&u>1) this.rev=0;
     this.thr+=(thr-this.thr)*Math.min(1,dt*14); this.brk+=(brk-this.brk)*Math.min(1,dt*(brk>this.brk?13:16));
     // --- brakes ---
@@ -108,7 +109,8 @@ export class Vehicle{
       if(!o.abs&&!inp.hold){ const lf=Math.sqrt(Math.max(.1,1-ayU*ayU*.86));if(bf>FxFm*lf){bf=FxFm*.8;capF*=.25;lk=1} if(bR>FxRm*lf){bR=FxRm*.8;capR*=.3;lk=1} }
       this.lk=lk;xf-=bf*sg;xr-=bR*sg; this.bt+=(bf+bR)*au*dt/(2.7e6*s.heat); } else this.lk=0;
     this.bt=Math.max(.1,this.bt-dt*(.025+.0014*au)*(this.bt+.1));
-    if(inp.hb&&au>2){ xr=-Math.sign(u)*FxRm*.62;capR*=.42;this.lockR=1 } else this.lockR=0;
+    // handbrake: the rear wheels stand still and are dragged over the road, so they push against the way the car moves, whichever way it points
+    const vR=this.v-b*this.r,VR=Math.hypot(u,vR);this.lockR=inp.hb&&VR>.3?1:0;if(this.lockR){xr=-FxRm*.66*u/VR;capR*=.42}
     const uF=Math.min(1,Math.abs(xf)/(xf*u<0?FxFm*BK:FxFm)),uR=Math.min(1,Math.abs(xr)/(xr*u<0?FxRm*BK:FxRm)),eF=Math.sqrt(Math.max(.06,1-uF*uF)),eR=Math.sqrt(Math.max(.06,1-uR*uR));
     // --- the wheel: which slip angle gives the push this bend needs, plus what it takes to swing the nose round ---
     const pk=s.pk*(wet?1.25:1)*(this.gk?1+.9*ls:g<.8?1.5:1),pkR=pk*.80,den=Math.max(2.2,au);
@@ -118,9 +120,9 @@ export class Vehicle{
     { const k=ss(3,8,au);ds=q*Math.min(lock,Math.atan(kMax*L)*1.05)*(1-k)+ds*k } // walking pace: just turn the wheel
     ds=clamp(ds,-lock,lock);this.steer+=clamp((ds-this.steer)*Math.min(1,dt*26*s.resp),-6*dt,6*dt);
     // --- tires sideways ---
-    const af=Math.atan2(this.v+a*this.r,den)-this.steer,ar=Math.atan2(this.v-b*this.r,den);
-    const yf=-Cf*shape(af/pk)*eF*capF, yr=-Cr*shape(ar/pkR)*eR*capR;
-    this.slip=Math.max(ss(1.05,2.2,Math.abs(af/pk)),ss(1.05,2.1,Math.abs(ar/pkR)),this.spinR>.25||this.spinF>.25?.7:0,this.lockR*.8,this.lk?1:0)*(au>4?1:0);
+    const af=Math.atan2(this.v+a*this.r,den)-this.steer*clamp(u*2,-1,1),ar=Math.atan2(vR,den);
+    const yf=-Cf*shape(af/pk)*eF*capF, yr=this.lockR?-FxRm*mix(.38,.66,ss(.15,.7,Math.abs(vR)/VR))*clamp(vR/VR*3.2,-1,1):-Cr*shape(ar/pkR)*eR*capR;
+    this.slip=Math.max(ss(1.05,2.2,Math.abs(af/pk)),ss(1.05,2.1,Math.abs(ar/pkR)),this.spinR>.25||this.spinF>.25?.7:0,this.lockR*.8,this.lk?1:0)*(au>4||Math.abs(this.v)>3?1:0);
     this.drift=ar/pkR;this.work=Math.min(1,Math.hypot(Math.max(uF,uR),shape(Math.abs(af/pk)))); // how close the tires are to their limit
     const cd=Math.cos(this.steer),sd=Math.sin(this.steer);
     const cda=(s.cda+dm.drag-(this.brk<.05&&this.thr>.8&&ayU<.3?s.drs:0))*(1-(this.draft||0)*.38);
@@ -133,8 +135,9 @@ export class Vehicle{
     M+=s.Iz*(o.esc?2.4+5*this.trail+KEY.damp*ss(12,40,au)*(1-.55*ls):.6)*(rd-this.r)*tc-s.Iz*this.r*.12; // on the brakes the car swings in: the light tail helps it round
     { const ex=clamp(Math.abs(ar)/pkR-(o.esc?1.0:1.35),0,1.6); if(u>5&&!this.lockR) M+=s.Iz*Math.sign(ar)*ex*(o.esc?4.2:2.0); }
     this.u+=(ax+this.v*this.r)*dt; this.v+=(ay-this.u*this.r)*dt; this.r+=M/s.Iz*dt;
-    if(!thr&&!this.rev&&Math.abs(this.u)<.25){this.u=0} if(inp.hold){this.u=0;this.v=0;this.r=0}
-    const w=ss(1.5,5.5,this.u),rk=this.u*Math.tan(this.steer)/L; this.r=rk+(this.r-rk)*w; this.v=b*rk+(this.v-b*rk)*w;
+    if(!thr&&!this.rev&&Math.abs(this.u)<.25&&Math.abs(this.v)<.6){this.u=0} if(inp.hold){this.u=0;this.v=0;this.r=0}
+    // walking pace: the car follows its front wheels. Only when it really rolls that slowly, not when it slides sideways at speed
+    const rk=this.u*Math.tan(this.steer)/L,w0=ss(1.5,5.5,this.rev?this.u:au),sd_=Math.abs(this.v-b*rk),w=sd_>.35?1-(1-w0)*(1-ss(.5,2.2,sd_))*Math.min(1,dt*7):w0; this.r=rk+(this.r-rk)*w; this.v=b*rk+(this.v-b*rk)*w;
     this.ax+=(ax-this.ax)*Math.min(1,dt*9*s.resp); this.ay+=(this.u*this.r-this.ay)*Math.min(1,dt*12);
   }
   // --- automatic gearbox ---
@@ -164,11 +167,15 @@ export class Vehicle{
     if(v>1&&this.s.Fg){ this.gear=this.s.Fg[clamp(v|0,0,149)]||0; }
   }
   get speed(){return Math.hypot(this.u,this.v)}
+  // the player's own lever: nothing here or anywhere else moves it for them. A press during a shift is remembered, not lost
+  ask(d){ if(this.opt.auto)return;const top=this.s.gears.length-1;if(this.rev){if(d>0&&this.u>-3)this.rev=0;return}if(this.shiftT>0){this.ask_=clamp((this.ask_||0)+d,-2,2);return}if(d<0&&this.gear===0&&Math.abs(this.u)<1)this.askR=.5;this.shiftTo(clamp(this.gear+d,0,top)) }
+  asked(dt){ if(this.askR>0)this.askR-=dt;if(this.ask_&&this.shiftT<=0){const d=Math.sign(this.ask_);this.ask_-=d;this.ask(d)} }
   shiftTo(g){ g=clamp(g,0,this.s.gears.length-1); if(g===this.gear||this.shiftT>0) return; this.dir=g>this.gear?1:-1; this.gear=g; this.limT=0; this.shiftT=this.s.shift*(this.dm?.box||1); this.ev.push(['shift',this.dir]); }
   maxSteer(){ const s=this.s,v=Math.max(3,Math.abs(this.u)); return Math.min(.60,s.wb*lateral(s,v,this.wet)*1.02/(v*v)+s.pk*1.05); }
   step(dt,inp){
     const s=this.s,T=this.T,o=this.opt,lc=this.loc;
     if(this.dm){this.dm.thr=this.thr;this.dm.step(dt,this);if(this.dm.dead){inp.thr=0;inp.nos=0;if(!inp.hold)inp.brk=Math.max(inp.brk||0,.10);this.rpm=Math.max(0,this.rpm-dt*2600)}}
+    if(!o.auto)this.asked(dt);
     if(o.drift){const dm=this.dm,a=inp.thr,b=inp.steer;if(dm&&(dm.pow<1||dm.pull||dm.miss)){inp.thr*=dm.miss?0:dm.pow;inp.steer=clamp((inp.steer||0)+dm.pull,-1,1)}slideStep(this,dt,inp);inp.thr=a;inp.steer=b}else{this.grip(dt,inp);this.auto(dt,inp)}
     const au=Math.abs(this.u),offness=this.off,spin=Math.max(this.spinF,this.spinR);
     // --- move ---

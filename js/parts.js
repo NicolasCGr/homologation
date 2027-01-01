@@ -144,9 +144,9 @@ export const CATS=[
  pick:'Drifters like a round, suede, deep-dish wheel because it slides through the hands. Track cars like a flat bottom and buttons within reach of the thumbs.',
  q:['What does a smaller steering wheel give you?',['Less hand movement for the same corner','More steering lock at the tires','A higher top speed','Softer suspension'],0]},
 {id:'shifter',grp:'Interior',name:'Shifter',view:'cabin',cab:1,
- what:'The lever that picks the gear.',
+ what:'The lever, or the paddles, that pick the gear.',
  how:'A short-throw kit moves the pivot point, so your hand travels half as far for the same movement inside the gearbox. An open gate guides the lever with metal slots, so you can feel every gear.',
- pick:'The cheapest tenth of a second you can buy for a manual car. Every lever here also fits a sequential, dual-clutch or automatic gearbox: pull for a higher gear, push for a lower one. There it changes the feel, not the shift time.',
+ pick:'The cheapest tenth of a second you can buy for a manual car. Every lever here also fits a sequential, dual-clutch or automatic gearbox: pull for a higher gear, push for a lower one. There it changes the feel, not the shift time. Paddles keep both hands on the wheel, but they need a gearbox that shifts itself: sequential, dual-clutch or automatic.',
  q:['How does a short-throw shifter save time?',['Your hand moves a shorter distance between gears','It skips gears','It removes the clutch','It raises the redline'],0]},
 {id:'gauges',grp:'Interior',name:'Gauges',view:'cabin',cab:1,
  what:'What the car tells you: engine speed, road speed, boost, temperatures.',
@@ -389,12 +389,16 @@ swheel:[
  {id:'gt',name:'Podium race wheel',price:2750,kg:-1.2,kind:'W_gt',hand:.045,d:'Carbon plate, thumb buttons, its own display and shift lights.'},
 ],
 shifter:[
- {id:'stock',name:'Factory shifter',price:0,kg:0,kind:'S_stock',sh:1,d:'What the gearbox comes with: a leather knob, a race stick or a selector.'},
+ {id:'stock',name:'Factory shifter',price:0,kg:0,kind:'S_stock',sh:1,d:'What the gearbox comes with: a leather knob, a race stick, or a selector and paddles behind the wheel.'},
  {id:'wood',name:'Heritage walnut lever',price:310,kg:.1,kind:'S_wood',sh:.97,d:'Turned walnut on a slim chrome stalk, with the shift pattern set in the top.'},
  {id:'short',name:'Halfthrow short shifter',price:420,kg:.4,kind:'S_short',sh:.86,d:'A weighted steel ball and half the travel.'},
  {id:'pistol',name:'Quickdraw pistol grip',price:680,kg:.9,kind:'S_pistol',sh:.90,d:'A drilled steel arm in a billet housing, with a grip that fills the hand.'},
  {id:'tall',name:'Tower rally shifter',price:1150,kg:1.6,kind:'S_tall',sh:.83,d:'The pivot stands on a tower, so the grip is a hand\'s width from the wheel.'},
  {id:'link',name:'Astrolabe open linkage',price:9800,kg:-.4,sh:.89,kind:'S_link',d:'A steel lever on a ball, with the rods, springs and joints left in the open. You can watch the gears being chosen.'},
+ {id:'blade',name:'Falcata carbon paddles',price:1950,kg:-.5,kind:'P_blade',pad:'blade',d:'Two sickles of forged carbon bolted to the back of the wheel. They turn with your hands. Pull right for a higher gear, left for a lower one.'},
+ {id:'column',name:'Longhorn column paddles',price:3600,kg:-.2,kind:'P_column',pad:'column',d:'Long cast horns fixed to the steering column. They stay where they are when the wheel turns, so you always know where to reach.'},
+ {id:'ray',name:'Filament glass paddles',price:8900,kg:-.6,kind:'P_ray',pad:'ray',d:'Dark glass with light in its edge, held by two thin rods. Made for the cars of the day after tomorrow.'},
+ {id:'halo',name:'Escapement titanium paddles',price:14800,kg:-.7,kind:'P_halo',pad:'halo',d:'A skeleton of titanium rods on an open ball race. Every pull turns a toothed arc and the little gold wheel it drives.'},
  {id:'gate',name:'Openslot metal gate',price:1450,kg:.8,kind:'S_gate',sh:.92,d:'Machined slots cut for your gearbox. Every shift ends with a click.'},
 ],
 gauges:[
@@ -442,6 +446,7 @@ export function fits(cfg,cat,p){
     if(p.kind!=='na'&&cfg.intake==='itb') return 'Individual throttle bodies cannot be sealed for boost. Change the intake first.';
   }
   if(cat==='intake'&&p.naOnly&&cfg.induction!=='na') return 'Only for engines without a turbo or supercharger.';
+  if(cat==='shifter'&&p.pad&&cfg.trans&&part('trans',cfg.trans).kind==='manual') return 'Paddles cannot move an H pattern. Fit a sequential, dual-clutch or automatic gearbox first.';
   if(cat==='belts'&&p.shell&&!part('seats',cfg.seats).shell) return 'Needs a shell seat with slots for the straps. Fit fixed buckets first.';
   if(p.needInt){ const I=part('internals',cfg.internals); if((I.lvl||0)<p.needInt) return p.needInt>1?'Needs a billet crank or better.':'Needs forged internals or better.'; }
   return '';

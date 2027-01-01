@@ -91,19 +91,19 @@ export const LAB={id:'lab',n:0,name:'Proving Ground',place:'Test Lab reference c
  pts:[[-520,0,60,0],[460,0,26,0],[466,72,26,0],[300,96,40,0],[200,200,40,0],[60,110,40,0],[-60,215,40,0],[-190,110,50,0],[-380,320,100,0],[-630,190,90,0]]};
 // Drift and rally venues. surf changes the ground under the tires. gold is the score for a gold medal.
 export const DRIFTS=[
-{id:'quarry',wob:4,n:31,sd:11,name:'Redstone Quarry',place:'Open-pit gravel',theme:'quarry',surf:'gravel',sc:1.8,laps:2,w:20,run:7,bank:3,purse:11000,cars:0,
+{id:'quarry',wob:4,n:31,sd:11,name:'Redstone Quarry',place:'Open-pit gravel',theme:'quarry',surf:'gravel',sc:2.43,laps:2,w:21,run:7,bank:3,purse:11000,cars:0,
  tip:'Just before the bend, hold A or D into it and tap Space. Keep W down. Slide through the blue zone on the inside, then let the car run out through the orange one.',
  pts:[[-150,0,50,0],[170,0,44,0],[215,120,46,2],[90,205,40,4],[40,330,48,6],[-120,350,46,5],[-150,215,38,3],[-255,130,48,1]]},
-{id:'timber',wob:6,n:32,sd:12,name:'Timberline Stage',place:'Forest rally road',theme:'timber',surf:'gravel',sc:1.7,laps:1,w:14,run:4,bank:3,purse:19000,cars:0,
+{id:'timber',wob:6,n:32,sd:12,name:'Timberline Stage',place:'Forest rally road',theme:'timber',surf:'gravel',sc:2.29,laps:1,w:16.5,run:4,bank:3,purse:19000,cars:0,
  tip:'Narrow and fast between the trees. Start each slide a little before the bend, not in the middle of it.',
  pts:[[-260,0,60,0],[240,0,52,3],[330,120,42,8],[250,235,36,12],[340,360,46,18],[230,470,42,22],[80,430,38,20],[0,540,44,24],[-150,520,46,20],[-150,380,34,14],[-290,320,44,9],[-340,140,56,3]]},
-{id:'lake',wob:3,n:33,sd:13,name:'Glasswater Lake',place:'Frozen lake at sunrise',theme:'lake',surf:'ice',sc:1.7,laps:2,w:26,run:11,bank:0,purse:30000,cars:0,
+{id:'lake',wob:3,n:33,sd:13,name:'Glasswater Lake',place:'Frozen lake at sunrise',theme:'lake',surf:'ice',sc:2.29,laps:2,w:27,run:11,bank:0,purse:30000,cars:0,
  tip:'On ice everything takes longer. Turn in early and keep the key down until the tail comes around.',
  pts:[[-190,0,70,0],[210,0,62,0],[290,150,58,0],[150,250,52,0],[190,380,56,0],[0,450,66,0],[-150,350,50,0],[-90,210,46,0],[-260,160,56,0]]},
-{id:'docks',n:34,sd:14,name:'Pier Nineteen',place:'Container docks at midnight',theme:'docks',sc:1.6,laps:2,w:18.5,run:2.6,bank:0,purse:46000,cars:0,
+{id:'docks',n:34,sd:14,name:'Pier Nineteen',place:'Container docks at midnight',theme:'docks',sc:2.16,laps:2,w:20,run:2.6,bank:0,purse:46000,cars:0,
  tip:'Tight corners between steel walls. The orange zones run right along them, so let the car out gently.',
  pts:[[-160,0,34,0],[190,0,30,0],[205,110,30,0],[80,150,28,0],[80,270,30,0],[230,310,32,0],[210,430,34,0],[20,430,32,0],[-40,300,28,0],[-60,170,28,0],[-190,140,32,0]]},
-{id:'lantern',wob:3,n:35,sd:15,name:'Lantern Pass',place:'Mountain road by night',theme:'lantern',sc:1.5,laps:1,w:15,run:3,bank:5,purse:70000,cars:0,
+{id:'lantern',wob:3,n:35,sd:15,name:'Lantern Pass',place:'Mountain road by night',theme:'lantern',sc:2.03,laps:1,w:16.5,run:3,bank:5,purse:70000,cars:0,
  tip:'Hairpin after hairpin. As one ends, hold the other key and swing straight into the next. That earns 5 extra marks.',
  pts:[[-200,0,40,40],[190,0,24,38],[200,62,24,35],[-10,86,22,30],[-14,146,22,27],[210,170,24,22],[214,234,24,19],[20,262,26,15],[30,350,34,10],[190,390,40,6],[170,500,48,3],[-60,510,46,2],[-170,410,36,5],[-90,300,28,12],[-210,230,30,22],[-290,100,44,34]]},
 ];
@@ -112,8 +112,8 @@ export const PADS={
  strip:{id:'strip',n:0,name:'Academy straight',place:'Academy',theme:'pad',laps:1e9,w:22,run:16,bank:0,purse:0,cars:0,pts:[[-400,0,50,0],[400,0,50,0],[400,190,50,0],[-400,190,50,0]]},
  corner:{id:'corner',n:0,name:'Academy corners',place:'Academy',theme:'pad',laps:1e9,w:15,run:16,bank:0,purse:0,cars:0,pts:[[-170,0,40,0],[180,0,32,0],[180,150,34,0],[20,170,30,0],[-20,300,34,0],[-190,290,40,0]]},
  skid:{id:'skid',n:0,name:'Academy skidpad',place:'Academy',theme:'pad',surf:'gravel',sc:1.5,laps:1e9,w:78,run:22,bank:0,purse:0,cars:0,pts:[[-108,-96,90,0],[108,-96,90,0],[108,106,90,0],[-108,106,90,0]]},
- esses:{id:'esses',n:0,name:'Academy esses',place:'Academy',theme:'pad',surf:'gravel',sc:1.6,laps:1e9,w:22,run:16,bank:0,purse:0,cars:0,pts:[[-250,0,46,0],[240,0,46,0],[310,110,42,0],[205,190,36,0],[125,105,36,0],[45,190,36,0],[-35,105,36,0],[-115,190,36,0],[-195,105,36,0],[-310,150,44,0]]},
- snake:{id:'snake',n:0,name:'Academy snake',place:'Academy',theme:'pad',surf:'gravel',sc:1.7,laps:1e9,w:22,run:16,bank:0,purse:0,cars:0,pts:[[-200,0,50,0],[200,0,46,0],[250,120,46,0],[110,190,40,0],[20,110,40,0],[-80,200,40,0],[-190,130,44,0]]},
+ esses:{id:'esses',n:0,name:'Academy esses',place:'Academy',theme:'pad',surf:'gravel',sc:1.85,laps:1e9,w:22,run:16,bank:0,purse:0,cars:0,pts:[[-250,0,46,0],[240,0,46,0],[310,110,42,0],[205,190,36,0],[125,105,36,0],[45,190,36,0],[-35,105,36,0],[-115,190,36,0],[-195,105,36,0],[-310,150,44,0]]},
+ snake:{id:'snake',n:0,name:'Academy snake',place:'Academy',theme:'pad',surf:'gravel',sc:2.2,laps:1e9,w:22,run:16,bank:0,purse:0,cars:0,pts:[[-200,0,50,0],[200,0,46,0],[250,120,46,0],[110,190,40,0],[20,110,40,0],[-80,200,40,0],[-190,130,44,0]]},
 };
 export const TRACK=Object.fromEntries([...TRACKS,LAB,...DRIFTS,...Object.values(PADS)].map(t=>[t.id,t]));
 // ---- which races are open: three podiums in one championship open the next. Tracks you had already opened stay open.

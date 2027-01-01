@@ -15,7 +15,7 @@ const STEPS=[
  {at:'.foot',side:'t',h:'What it adds up to',t:'Power, weight, 0 to 60 and grip. Watch these numbers while you try parts.'},
  {at:'.done',cat:'engine',side:'t',h:'When you are finished',t:'Press Done. It closes the shop and asks where you want to drive.'},
  {at:'.bar [data-v=race]',side:'b',h:'Race',t:'25 tracks in five championships. Three top three finishes open the next championship.'},
- {at:'.bar [data-v=drift]',side:'b',h:'Drift',t:'Slide through the bends for marks out of 100. You can borrow a car, so you can start right away.'},
+ {at:'.bar [data-v=drift]',side:'b',h:'Drift',t:'Slide wherever you like for points out of 100. You can borrow a car, so you can start right away.'},
  {at:'.bar [data-v=rec]',side:'b',h:'World Records',t:'Ten wild roads over ice, sand and water. Everybody drives the same car there, and the best times are on a live list.'},
  {at:'.bar [data-v=learn]',side:'b',h:'Academy',t:'A coach teaches you to brake, corner and drift. Short lessons on car parts pay too. The best place to start if you are new.'},
  {at:'.bar [data-v=lab]',side:'b',h:'Test Lab',t:'Build any car for free, let the computer drive it, and compare lap times before you spend money.'},

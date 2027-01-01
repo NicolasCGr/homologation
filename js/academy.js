@@ -6,10 +6,10 @@ const D=180/Math.PI,clamp=(x,a,b)=>x<a?a:x>b?b:x;
 const kit={clutch:'twin',cooling:'oil',susp:'coil',brakes:'bbk4',diff:'clutch',wheels:'rally',tires:'gravel',steer:'hydro',weight:'s2',exhaust:'race',intercooler:'front',fuel:'100',ecu:'stand'};
 // Team cars: free to use in every drift event and lesson
 export const TEAM=[
- {id:'marten',name:'Marten Evo',note:'The fastest car here. Rear-wheel drive with a huge angle, so it needs the most room.',cfg:{...newCfg('marten'),...kit,steer:'angle',engine:'v4c',trans:'s6',induction:'tw',internals:'forged',fuel:'meth',cams:'street',intercooler:'race',aeroR:'duck',number:37}},
- {id:'brock',name:'Brock',note:'All-wheel drive. Slides at a smaller, steadier angle and pulls hardest out of a bend.',cfg:{...newCfg('brock'),...kit,engine:'v5b',trans:'s6',induction:'t2',internals:'forged',fuel:'meth',cams:'street',intercooler:'race',aeroR:'wing',aeroF:'lip',number:5}},
- {id:'stoat',name:'Stoat',note:'The least power, so it is the slowest. Light, forgiving and easy to place in the zones.',cfg:{...newCfg('stoat'),...kit,engine:'v6a',trans:'s6',intake:'itb',cams:'race',internals:'forged',fuel:'meth',intercooler:'none',aeroR:'wing',number:16}},
- {id:'merlin',name:'Merlin',note:'Short and rear-wheel drive. Swings around faster than anything else.',cfg:{...newCfg('merlin'),...kit,steer:'angle',engine:'v6b',trans:'m6',intake:'itb',intercooler:'none',aeroR:'duck',number:74}},
+ {id:'marten',name:'Marten Evo',note:'The fastest car here. Rear-wheel drive with a huge angle, so it needs the most room.',cfg:{...newCfg('marten'),...kit,steer:'angle',engine:'v4c',trans:'s6',induction:'tw',intake:'manifold',internals:'billet',fuel:'meth',cams:'race',intercooler:'race',aeroR:'duck',number:37}},
+ {id:'brock',name:'Brock',note:'All-wheel drive. Slides at a smaller, steadier angle and pulls hardest out of a bend.',cfg:{...newCfg('brock'),...kit,engine:'v5b',trans:'s6',induction:'t2e',intake:'manifold',internals:'billet',fuel:'meth',cams:'race',intercooler:'race',aeroR:'wing',aeroF:'lip',number:5}},
+ {id:'stoat',name:'Stoat',note:'Light, forgiving all-wheel drive with a howling V6. The easiest one to place.',cfg:{...newCfg('stoat'),...kit,engine:'v6b',trans:'s6',intake:'itb',cams:'race',internals:'billet',fuel:'meth',intercooler:'none',aeroR:'wing',number:16}},
+ {id:'merlin',name:'Merlin',note:'Short, rear-wheel drive and revs past 10,000. Swings around faster than anything else.',cfg:{...newCfg('merlin'),...kit,steer:'angle',engine:'v6e',trans:'s6',intake:'itb',cams:'race',internals:'billet',fuel:'meth',intercooler:'none',aeroR:'duck',number:74}},
 ];
 // Pick the right tires for the ground unless the player's own car is used
 export const teamCfg=(t,def)=>({...t.cfg,tires:def.surf==='ice'?'stud':def.surf?'gravel':'drift',wheels:def.surf?'rally':'mesh'});
@@ -50,7 +50,7 @@ export const LESSONS=[
   score(r){return r.L.good>=3?1:0},note:r=>`${r.L.good} of 4 bends` },
  {...base,id:'marks',grp:'drift',name:'What the judges want',pad:'snake',cfg:T_(0,'brock').cfg,drift:1,guide:1,zones:1,limit:240,
   goal:'Average 65 or more over four bends in a row.',
-  text:['Every bend is marked out of 100. Angle is worth 35: keep the needle in the green part of the dial. Line is worth 40: slide through the blue zone on the inside, then let the car run out through the orange zone. Speed is worth the last 25.','How often you slide does not matter, and sliding along a straight earns nothing. One clean slide from the start of the bend to the end is worth the most.'],
+  text:['Every bend is marked out of 100. Angle is worth 35: keep the needle in the green part of the dial. Line is worth 40: slide through the blue zone on the inside, then let the car run out through the orange zone. Speed is worth the last 25.','In an event the corners are worth 60 points. The other 40 are for style: how much of the whole lap you are sideways. Here only the corners count.'],
   keys:['needle in the green','blue zone on the inside','orange zone on the way out'],
   init(r){r.L={n:0,best:0};r.say('Slide through the blue zone, then the orange one.')},
   step(r){ const L=r.L,M=r.ds.marks;if(M.length===L.n)return;L.n=M.length;const m=M[L.n-1],w=[['angle',35],['line',40],['speed',25]].map(([k,v])=>[k,(1-m[k])*v]).sort((a,b)=>b[1]-a[1])[0][0],l4=M.slice(-4),a=l4.reduce((q,x)=>q+x.score,0)/4,s=Math.round(m.score);if(l4.length===4)L.best=Math.max(L.best,a);r.dots(Math.min(4,L.n),l4.filter(x=>x.score>=65).length,4,m.score>=65);
@@ -77,11 +77,16 @@ export const LESSONS=[
   text:['Rally drivers turn away from a corner for a moment, then snap the wheel into it. The weight swings across like a pendulum and throws the tail out.','Go fast enough: at least 30 mph. Steer one way until the car leans, then quickly the other way with W held down.'],keys:['A, then quickly D','or D, then quickly A'],
   init(r){r.L={n:0,in:0};r.say('Above 30 mph: steer one way, then snap to the other.')},
   step(r,dt){ const c=r.car,L=r.L,a=Math.abs(r.ds.ang);if(c.w>.4&&a>20)L.k=(L.k||0)+dt;else if(c.w<.1)L.k=0;if(L.k>0&&!L.in&&(c.how==='flick'||L.k>.7)){L.in=1;if(c.how==='flick'){L.n++;r.dots(L.n,L.n,3,1);r.say(L.n<3?'That is the flick. Straighten up, then again.':'Done.','good');if(L.n>=3)return r.lessonDone(r.lt<55?3:r.lt<75?2:1,`Three flicks in ${r.lt.toFixed(0)} seconds`)}else r.say(c.how==='hand'?'That was the handbrake. Use only the steering this time.':'That one came from the throttle. Swing the other way first.','bad')}if(L.in&&c.w<.1)L.in=0 },score(r){return r.L.n>=2?1:0} },
- {...base,id:'link',grp:'drift',name:'Link them up',pad:'esses',cfg:T_(0,'marten').cfg,drift:1,guide:1,limit:150,
+ {...base,id:'link',grp:'drift',name:'Link them up',pad:'esses',cfg:T_(0,'marten').cfg,drift:1,free:1,limit:150,
   goal:'Swing from one slide straight into the next, four times in a row.',
   text:['In a row of bends there is no need to straighten up in between. As one bend finishes, hold the other key and the car swings across into the next one. You do not need Space for that.','The judges add 5 marks to every corner you slide into straight from the last one. You have about one second before the car settles.'],keys:['Keep W down','Swap A and D as the road turns'],
   init(r){r.L={b:0};r.say('Slide the first bend, then hold the other key and swing into the next.')},
   step(r){ const L=r.L,n=r.ds.links;if(n>L.b){L.b=n;r.say(n>=4?'Four in a row.':`${n} linked.`,'good')}r.dots(n,n,4,1);if(n>=4)r.lessonDone(3,'Four slides linked') },score(r){return r.L.b>=3?2:r.L.b>=2?1:0},note:r=>`Best chain: ${r.L.b} linked` },
+ {...base,id:'free',grp:'drift',name:'Sideways all the way',pad:'snake',cfg:T_(0,'merlin').cfg,drift:1,free:1,limit:200,
+  goal:'Stay sideways for most of a whole lap, straights included.',
+  text:['Here the car slides wherever you ask it to, and it does not slow down for bends. Hold A or D and tap Space to start. The same key tightens the slide, no key lets it run wide.','A slide always curves, so on a straight you swing: hold the other key, the car comes across, and back again before the edge. Brake before a bend, not in it.'],keys:['A or D, then tap Space','the other key to swing across','S before a fast bend'],
+  init(r){r.L={p:0,s:0};r.say('Start a slide on the straight, then swing from side to side.')},
+  step(r,dt){ const c=r.car,L=r.L,T=r.T,V=c.speed;if(V<3)return;L.t=(L.t||0)+dt;if(L.t<4)return;L.p+=V*dt;if(r.ds.on)L.s+=V*dt;const q=L.p>60?L.s/L.p:0;r.meter(L.p/T.L,`${Math.round(q*100)}% sideways`);if(L.p>=T.L)r.lessonDone(q>=.6?3:q>=.45?2:q>=.3?1:0,`Sideways for ${Math.round(q*100)}% of the lap`);else if((L.w=(L.w||0)+dt)>7){L.w=0;r.say(q>=.6?'That is how it is done.':q>=.4?'Good. Link the slides together.':'More. Swing it on the straights too.',q>=.4?'good':'')} },score:()=>0,note:r=>`Sideways for ${Math.round(r.L.s/Math.max(1,r.L.p)*100)}%, but the lap was not finished` },
 ];
 export const LES=Object.fromEntries(LESSONS.map(l=>[l.id,l]));
 export const LPAY=[0,400,800,1200];

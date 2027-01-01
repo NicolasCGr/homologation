@@ -90,7 +90,7 @@ export const Audio={
       K=boxOf(k,id),P=SHIFTS[K][up>0?'up':'dn'],T=K==='man'?o.T||d*.9:P[0];
     if(this.main&&o.r)this.post(this.main,{sh:{k:K,up,r:o.r,L,T}});
     if(K==='man'){ const g=sh==='S_gate'?'gate':/S_(short|pistol|tall|link)/.test(sh)?'rod':'bush';this.play('floor',.10*hand,1.2,.01);this.play(g+'_out',.26*hand,1,d*.22);this.play(g+'_in',.50*hand,up>0?1:.95,d*.64);this.play('thump',(.10+.30*L)*low,1.05,T*.96) }
-    else{ const g={seq:[.30,.34],race:[.36,.30],zero:[.12,.14],dct:[.05,.20],auto:[0,.10],drag:[.10,.40]}[K];if(k!=='auto')this.play('paddle',.045*hand*(V==='seat'?1:.5),1,0);
+    else{ const g={seq:[.30,.34],race:[.36,.30],zero:[.12,.14],dct:[.05,.20],auto:[0,.10],drag:[.10,.40]}[K];if(k!=='auto')this.play('paddle',(o.pad||this.padOn?.13:.045)*hand*(V==='seat'?1:.5),up>0?1:.95,0);
       if(g[0])this.play('dogs',g[0]*hand*(.5+.5*L),up>0?1:.94,K==='dct'?.01:T*.55);this.play('thump',g[1]*low*(.25+.75*L)*(up>0?1:.6),K==='race'?1.12:1,T) } },
   // the high-voltage side of a hybrid wakes up: two heavy relays, and the electronics between them charge with a rising note
   hv(at=0){ if(!this.ctx)return;this.play('relay',.24,1,at);this.tone_(at+.03,420,1650,.42,.018);this.play('relay',.30,.88,at+.46) },
