@@ -1,4 +1,5 @@
 // Turns a list of parts into the numbers that drive the car: torque curve, mass, grip, aero, gearing.
+import {ROADS} from './track.js';
 import {ENG,BODY,part,factory} from './parts.js';
 export const RHO=1.225,G=9.81,SIDEG=1.30;
 const clamp=(x,a,b)=>x<a?a:x>b?b:x;
@@ -140,6 +141,9 @@ export const muAxle=(s,F,front,wet)=>s.mu*(1+(s.wetK-1)*wet)*Math.pow((front?s.F
 // The same car on gravel, snow or ice: tires made for loose ground keep most of their grip, slicks keep almost none
 export const SURF={gravel:{k:.74,name:'Gravel'},snow:{k:.58,name:'Snow'},ice:{k:.40,name:'Ice'}};
 export function onSurface(s,def){ const q=def.surf&&SURF[def.surf]; if(!q||s.surf===def.surf) return s; const L=def.surf==='ice'||def.surf==='snow'?s.iceK:s.looseK; return {...s,surf:def.surf,mu:Math.min(1.25,s.mu*q.k*L+ (1.02*q.k)*(1-Math.min(1,s.mu))*.4),pk:s.pk*1.5}; }
+// On a road made of more than one thing: this car's grip at every point, against dry tarmac. null when it is the same all the way
+export const roadGrip=(s,id)=>{const q=ROADS[id];if(q.t==='h')return q.k*(q.id==='water'?.72+.28*s.wetK:1);const L=q.t==='s'?s.iceK:s.looseK;return Math.min(1.25,s.mu*q.k*L+1.02*q.k*(1-Math.min(1,s.mu))*.4)/s.mu};
+export function gripMap(s,T){ if(!T.SU)return null;const k=ROADS.map((q,i)=>roadGrip(s,i)),N=T.N,A=new Float32Array(N);for(let i=0;i<N;i++)A[i]=k[T.SU[i]];for(let p=0;p<2;p++){const B=A.slice();for(let i=0;i<N;i++)A[i]=(B[(i+N-1)%N]+2*B[i]+B[(i+1)%N])/4}return A }
 // Best pulling force at each speed (m/s index) in the best gear
 function force(s){
   s.F=[];s.Fg=[]; if(!s.ready){ for(let v=0;v<150;v++)s.F.push(0); s.vmax=0; return; }

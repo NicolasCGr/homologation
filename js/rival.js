@@ -3,7 +3,7 @@
 // passing and leaves room for you. Nothing here moves a car directly. A driver only turns the wheel and presses the pedals.
 import {Vehicle} from './vehicle.js';
 import {lapSim} from './lapsim.js';
-import {G,lateral,drag} from './perf.js';
+import {G,lateral,drag,gripMap} from './perf.js';
 import {corners} from './coach.js';
 import {locate} from './track.js';
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},wrapA=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a},TAU=2*Math.PI;
@@ -16,11 +16,11 @@ export class Driver{
     this.react=.05+.20*R();this.use=.84+.14*R();this.nerve=.25+.75*R();this.late=(R()-.5)*.10;this.w=[.12+.20*R(),70+50*R(),TAU*R(),.05+.09*R(),24+16*R(),TAU*R()];this.slip=.006+.012*R();this.lazy=.85+.4*R();
     this.lim=T.hw-HAND.edge;this.lo=-this.lim;this.hi=this.lim;this.vl=0;this.vh=0;this.lane=null;this.s1=-1e9;this.cap=1e9;this.pass=null;this.held=0;this.rest=0;this.beside=0;this.st=0;this.tk=0;this.t=0;this.err=0;this.ec=null;this.inp={steer:0,thr:0,brk:0,hb:0,nos:0,hold:0};this.stuck=0;if(o.run!==undefined)this.R=rng(o.run); // habits stay the same, the race does not
     // side grip and best braking along the road, from the ideal lap
-    const P=this.P=o.prof||lapSim(T,s),N=T.N,A=this.A=new Float32Array(N),wet=T.def.wet||0,lat=[];for(let v=0;v<150;v++)lat.push(lateral(s,v,wet));
-    for(let i=0;i<N;i++){const v=P.V[i],q=clamp(v,0,148.9),j=q|0,bk=Math.abs(T.BK[i])*Math.sign(T.BK[i]*T.LK[i]||1),ld=Math.max(.35,1+v*v*T.KV[i]/G+(bk>0?v*v*Math.abs(T.LK[i])*Math.sin(bk)/G:0));A[i]=Math.max(2,(lat[j]+(lat[j+1]-lat[j])*(q-j))*.94*ld+G*Math.sin(bk))}
+    const P=this.P=o.prof||lapSim(T,s),N=T.N,A=this.A=new Float32Array(N),wet=T.def.wet||0,gk=gripMap(s,T),lat=[];for(let v=0;v<150;v++)lat.push(lateral(s,v,wet));
+    for(let i=0;i<N;i++){const v=P.V[i],q=clamp(v,0,148.9),j=q|0,bk=Math.abs(T.BK[i])*Math.sign(T.BK[i]*T.LK[i]||1),ld=Math.max(.35,1+v*v*T.KV[i]/G+(bk>0?v*v*Math.abs(T.LK[i])*Math.sin(bk)/G:0));A[i]=Math.max(2,(lat[j]+(lat[j+1]-lat[j])*(q-j))*.94*ld*(gk?gk[i]:1)+G*Math.sin(bk))}
     this.C=corners(T);this.n=0;this.V=new Float32Array(170);this.K=new Float32Array(170);this.D=new Float32Array(176);this.X=new Float32Array(176);this.Z=new Float32Array(176);this.B=new Float32Array(240);this.Q=new Float32Array(240) }
   // put the car on the road: p in samples from the start line, d meters to the left of the middle
-  set(p,d,v=0){ const T=this.T,i=Math.floor(p),f=p-i,c=this.car;c.reset(i,d,v);const a=T.wrap(i),b=T.wrap(i+1),L=A=>A[a]+(A[b]-A[a])*f;c.x=L(T.X)+L(T.TZ)*d;c.z=L(T.Z)-L(T.TX)*d;c.loc.full=1;locate(T,c.x,c.z,c.loc);c.y=c.loc.y;this.p=p;this.li=c.loc.i+c.loc.f;this.n=0;this.pass=null;this.held=0 }
+  set(p,d,v=0){ const T=this.T,i=Math.floor(p),f=p-i,c=this.car;c.reset(i,d,v);const a=T.wrap(i),b=T.wrap(i+1),L=A=>A[a]+(A[b]-A[a])*f;c.x=L(T.X)+L(T.TZ)*d;c.z=L(T.Z)-L(T.TX)*d;locate(T,c.x,c.z,c.loc);c.y=c.loc.y;this.p=p;this.li=c.loc.i+c.loc.f;this.n=0;this.pass=null;this.held=0 }
   // on the grid: stay in this lane, and find the way over to your own line later, without hurry
   start(p,d){ this.set(p,d);this.lane=d;this.lo=this.hi=d;this.vl=this.vh=0;this.s1=p*this.T.ds+30+45*this.R();this.t=0 }
   // the line this driver likes, s meters into the race
@@ -65,7 +65,7 @@ export class Driver{
     const cn=this.next();if(cn&&cn.c!==this.ec){this.ec=cn.c;this.err=this.R()<this.slip*4&&cn.c.sev<5?.035+.035*this.R():0}
     for(let j=0;j<=n;j++){const i=T.wrap(i0+j),a=j,b=j+2,q=j+4,x1=X[b]-X[a],z1=Z[b]-Z[a],x2=X[q]-X[b],z2=Z[q]-Z[b],kk=2*(z1*x2-x1*z2)/(Math.hypot(x1,z1)*Math.hypot(x2,z2)*Math.hypot(X[q]-X[a],Z[q]-Z[a]));K[j]=kk;V[j]=Math.min(140,g*sl*(1+this.err)*Math.sqrt(this.A[i]/Math.max(1e-4,Math.abs(kk))))}
     V[n]=Math.min(V[n],this.P.V[T.wrap(i0+n)]);
-    for(let j=n-1;j>=0;j--){const v=V[j+1],B=this.P.brk[clamp(v|0,0,149)]*br,sd=Math.min(1,V[j]>0?v/V[j]:1),a=B*Math.sqrt(Math.max(.12,1-sd*sd*sd*sd*.9))+G*T.SL[T.wrap(i0+j)],m=Math.sqrt(v*v+2*Math.max(.8,a)*ds);if(V[j]>m)V[j]=m}
+    for(let j=n-1;j>=0;j--){const v=V[j+1],B=this.P.brk[clamp(v|0,0,149)]*br*(this.P.gk?Math.min(1,this.P.gk[T.wrap(i0+j)]*1.05):1),sd=Math.min(1,V[j]>0?v/V[j]:1),a=B*Math.sqrt(Math.max(.12,1-sd*sd*sd*sd*.9))+G*T.SL[T.wrap(i0+j)],m=Math.sqrt(v*v+2*Math.max(.8,a)*ds);if(V[j]>m)V[j]=m}
     this.n=n;this.pi=i0;this.free=V[1] }
   // F: everybody on the road, me: this car's entry in it, go: seconds since the lights went out
   step(dt,F,me,go=9){ const T=this.T,c=this.car,I=this.inp,s=c.s;this.t+=dt;

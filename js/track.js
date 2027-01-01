@@ -1,6 +1,13 @@
 // Turns corner points into a sampled road with walls, a racing line and curvature.
 // Convention: d is the sideways offset from the center line, positive to the LEFT. Curvature is positive for left turns.
 const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+// What the road can be made of. k: grip against dry tarmac with the right tires, t: which tires help there (h hard ground, g loose ground, s snow and ice),
+// L: how loose it is (0 tarmac, 1 the car slides on it all the time), dr: how much it holds the wheels back, ro: how rough it is
+export const ROADS=[
+  {id:'tarmac',n:'Tarmac',k:1,t:'h',L:0,dr:0,ro:0},{id:'gravel',n:'Gravel',k:.74,t:'g',L:1,dr:.15,ro:.45},{id:'snow',n:'Snow',k:.60,t:'s',L:1,dr:.30,ro:.18},{id:'ice',n:'Ice',k:.42,t:'s',L:.9,dr:.03,ro:.04},
+  {id:'dirt',n:'Dirt',k:.80,t:'g',L:.85,dr:.08,ro:.30},{id:'mud',n:'Mud',k:.60,t:'g',L:1,dr:.60,ro:.40},{id:'sand',n:'Sand',k:.66,t:'g',L:1,dr:.55,ro:.22},{id:'cobble',n:'Cobbles',k:.86,t:'h',L:.12,dr:.02,ro:.38},
+  {id:'water',n:'Water',k:.62,t:'h',L:.25,dr:1.1,ro:.12},{id:'concrete',n:'Concrete',k:.95,t:'h',L:0,dr:0,ro:.05},{id:'wood',n:'Planks',k:.82,t:'h',L:.10,dr:0,ro:.22},{id:'ash',n:'Ash',k:.66,t:'g',L:.9,dr:.35,ro:.25}];
+export const ROAD_I=Object.fromEntries(ROADS.map((r,i)=>[r.id,i]));
 const CACHE={};
 export function getTrack(def){ return CACHE[def.id]||(CACHE[def.id]=build(def)); }
 function build(def){
@@ -9,13 +16,13 @@ function build(def){
   // 1. straights joined by arcs
   const ends=[];
   // tangent length of every corner; new layouts let neighbours share a straight unevenly
-  const tl=P.map((b,i)=>{const a=P[(i+n-1)%n],c=P[(i+1)%n],u=Math.hypot(a[0]-b[0],a[1]-b[1]),v=Math.hypot(c[0]-b[0],c[1]-b[1]);return b[2]/Math.tan(Math.acos(clamp(((a[0]-b[0])*(c[0]-b[0])+(a[1]-b[1])*(c[1]-b[1]))/u/v,-1,1))/2)}),room=i=>{const j=(i+1)%n,l=Math.hypot(P[j][0]-P[i][0],P[j][1]-P[i][1]);return Math.min(1,l*.995/(tl[i]+tl[j]))};
+  const tl=P.map((b,i)=>{const a=P[(i+n-1)%n],c=P[(i+1)%n],u=Math.hypot(a[0]-b[0],a[1]-b[1]),v=Math.hypot(c[0]-b[0],c[1]-b[1]);if(def.open&&(i===0||i===n-1))return 2;return b[2]/Math.tan(Math.acos(clamp(((a[0]-b[0])*(c[0]-b[0])+(a[1]-b[1])*(c[1]-b[1]))/u/v,-1,1))/2)}),room=i=>{const j=(i+1)%n,l=Math.hypot(P[j][0]-P[i][0],P[j][1]-P[i][1]);return Math.min(1,l*.995/(tl[i]+tl[j]))};
   for(let i=0;i<n;i++){
     const a=P[(i+n-1)%n],b=P[i],c=P[(i+1)%n];
     let ux=a[0]-b[0],uz=a[1]-b[1],vx=c[0]-b[0],vz=c[1]-b[1];
     const lu=Math.hypot(ux,uz),lv=Math.hypot(vx,vz); ux/=lu;uz/=lu;vx/=lv;vz/=lv;
     const ang=Math.acos(clamp(ux*vx+uz*vz,-1,1)); // interior angle
-    let t=b[2]/Math.tan(ang/2); const m=def.free?t*Math.min(room(i),room((i+n-1)%n)):Math.min(lu,lv)*.49; let r=b[2]; if(t>m){t=m;r=t*Math.tan(ang/2)}
+    let t=b[2]/Math.tan(ang/2); if(def.open&&(i===0||i===n-1)){ends.push({p0:[b[0]+ux*2,b[1]+uz*2],p1:[b[0]+vx*2,b[1]+vz*2],c:[b[0],b[1]],r:2,sw:0,y:b[3]||0,end:1});continue}const m=def.free?t*Math.min(room(i),room((i+n-1)%n)):Math.min(lu,lv)*.49; let r=b[2]; if(t>m){t=m;r=t*Math.tan(ang/2)}
     const p0=[b[0]+ux*t,b[1]+uz*t],p1=[b[0]+vx*t,b[1]+vz*t];
     const bx=ux+vx,bz=uz+vz,bl=Math.hypot(bx,bz)||1,h=r/Math.sin(ang/2);
     ends.push({b:b[4],p0,p1,c:[b[0]+bx/bl*h,b[1]+bz/bl*h],r,sw:Math.PI-ang,y:b[3]||0});
@@ -27,6 +34,7 @@ function build(def){
     // begin with the straight leaving corner i, then the arc of corner i+1
     const L=Math.hypot(f.p0[0]-e.p1[0],f.p0[1]-e.p1[1]),k=Math.max(1,Math.round(L/2));
     for(let j=0;j<=k;j++) push(e.p1[0]+(f.p0[0]-e.p1[0])*j/k,e.p1[1]+(f.p0[1]-e.p1[1])*j/k);
+    if(f.end){push(f.p1[0],f.p1[1]);ys.push([S,f.y]);continue}
     let a0=Math.atan2(f.p0[1]-f.c[1],f.p0[0]-f.c[0]),a1=Math.atan2(f.p1[1]-f.c[1],f.p1[0]-f.c[0]),da=a1-a0;
     while(da>Math.PI)da-=2*Math.PI; while(da<-Math.PI)da+=2*Math.PI;
     const s0=S,m=Math.max(2,Math.round(Math.abs(da)*f.r/2));
@@ -54,6 +62,15 @@ function build(def){
   for(let i=0;i<N;i++){const a=wrap(i-1),b=wrap(i+1);const cr=TZ[a]*TX[b]-TX[a]*TZ[b];K[i]=Math.asin(clamp(cr,-1,1))/(SEG[a]+SEG[i]);}
   smooth(K,4);
   const ds=L/N;
+  // a stage from A to B: the way back from the last point to the first exists only on paper
+  let hid=null,E0=0,S0=0;if(def.open){const far=(p,a,b)=>{let m=1e18,q=0;for(let i=a;i<b;i++){const d=(X[i]-p[0])**2+(Z[i]-p[1])**2;if(d<m){m=d;q=i}}return q},e=ends[n-1],z=ends[0];E0=far(e.p0,N>>2,N)-12;S0=far(z.p1,0,N>>3)+6;hid=i=>i>E0||i<S0}
+  // crests that throw a car into the air: where (share of the way from the start), height, length of the ramp, length of the drop behind it, and a flat top if wanted
+  const i00=Math.floor(clamp((ys[0][0]-ends[1].r*ends[1].sw/2)*.55,30,900)/ds);
+  const U0=def.open?E0-i00-Math.round((def.out||190)/ds):N;
+  // a ford lies a little lower than the road on both sides of it
+  for(const[a,e,k]of def.zones||[])if(k==='water')for(let i=Math.floor(i00+a*U0-5);i<i00+e*U0+5;i++){const x=Math.min(i-i00-a*U0,i00+e*U0-i)*ds,q=clamp((x+9)/14,0,1);Y[wrap(i)]-=.40*q*q*(3-2*q)}
+  if(def.jumps)for(const[f,h,up=20,dn=9,fl=0]of def.jumps){const c=i00+f*U0;for(let i=Math.floor(c-up/ds)-1;i<c+(fl+dn)/ds+2;i++){const x=(i-c)*ds,q=x<-up?0:x<0?Math.pow(1+x/up,1.7):x<fl?1:x<fl+dn?1-(t=>t*t*(3-2*t))((x-fl)/dn):0;Y[wrap(i)]+=q*h}}
+  if(def.jumps)smooth(Y,2);
   // slope, vertical curvature, banking
   const SL=new Float64Array(N),KV=new Float64Array(N),BK=new Float64Array(N);
   for(let i=0;i<N;i++) SL[i]=(Y[wrap(i+1)]-Y[wrap(i-1)])/(2*ds);
@@ -67,11 +84,13 @@ function build(def){
   const WL=new Float64Array(N),WR=new Float64Array(N);
   for(let i=0;i<N;i++){
     let l=hw+def.run,r=hw+def.run;
-    for(let k=0;k<N;k+=2){ let g=Math.abs(k-i); g=Math.min(g,N-g); if(g*ds<70) continue; const dx=X[k]-X[i],dz=Z[k]-Z[i],D=Math.hypot(dx,dz); if(D>2*(hw+def.run)+12) continue;
+    for(let k=0;k<N;k+=2){ let g=Math.abs(k-i); g=Math.min(g,N-g); if(g*ds<70||def.over&&Math.abs(Y[k]-Y[i])>4.5||hid&&hid(k)) continue; const dx=X[k]-X[i],dz=Z[k]-Z[i],D=Math.hypot(dx,dz); if(D>2*(hw+def.run)+12) continue;
       const side=dx*TZ[i]-dz*TX[i]; const m=Math.max(hw+.8,D/2-2.2); if(side>0) l=Math.min(l,m); else r=Math.min(r,m); }
     if(K[i]>.004) l=Math.min(l,Math.max(hw+.8,.80/K[i])); if(K[i]<-.004) r=Math.min(r,Math.max(hw+.8,-.80/K[i]));
     WL[i]=l;WR[i]=r;
   }
+  // bridges and tunnels are as narrow as they are
+  const BR=new Uint8Array(N);for(const[L,v]of[[def.decks,1],[def.bores,2]])for(const[a,e]of L||[])for(let i=Math.round(i00+a*U0);i<i00+e*U0;i++){const k=wrap(i);BR[k]=v;const m=hw+(v>1?1.5:1.0);if(WL[k]>m)WL[k]=m;if(WR[k]>m)WR[k]=m}
   const minf=(A)=>{const B=Float64Array.from(A);for(let i=0;i<N;i++)for(let k=-5;k<=5;k++)B[i]=Math.min(B[i],A[wrap(i+k)]);A.set(B);smooth(A,8)}; minf(WL);minf(WR);
   // 4. racing line: relax toward least curvature inside the road
   const D=new Float64Array(N),lim=hw-1.25;
@@ -87,11 +106,18 @@ function build(def){
   for(let i=0;i<N;i++){const a=wrap(i-1),b=wrap(i+1);LD[i]=Math.hypot(LX[b]-LX[i],LZ[b]-LZ[i]);const x1=LX[i]-LX[a],z1=LZ[i]-LZ[a],x2=LX[b]-LX[i],z2=LZ[b]-LZ[i];LK[i]=2*(z1*x2-x1*z2)/(Math.hypot(x1,z1)*Math.hypot(x2,z2)*Math.hypot(LX[b]-LX[a],LZ[b]-LZ[a]));}
   smooth(LK,5);
   // shift everything so index 0 is the start line, 62% along the first straight
-  const firstArc=ys[0][0]-0; const st=Math.floor(clamp((firstArc-ends[1].r*ends[1].sw/2)*.55,30,900)/ds);
+  const st=i00;
   const rot=A=>{const B=new Float64Array(N);for(let i=0;i<N;i++)B[i]=A[wrap(i+st)];return B;};
   const T={def,N,L,ds,hw,X:rot(X),Y:rot(Y),Z:rot(Z),TX:rot(TX),TZ:rot(TZ),K:rot(K),SL:rot(SL),KV:rot(KV),BK:rot(BK),WL:rot(WL),WR:rot(WR),D:rot(D),LX:rot(LX),LZ:rot(LZ),LK:rot(LK),LD:rot(LD),wrap};
   T.LL=0; for(let i=0;i<N;i++) T.LL+=T.LD[i];
-  let mnx=1e9,mxx=-1e9,mnz=1e9,mxz=-1e9; for(let i=0;i<N;i++){mnx=Math.min(mnx,X[i]);mxx=Math.max(mxx,X[i]);mnz=Math.min(mnz,Z[i]);mxz=Math.max(mxz,Z[i]);} T.box=[mnx,mxx,mnz,mxz];
+  // from here to there the road is really built. fin: the finish line of a stage, with room behind it to stop
+  T.i0=0;T.i1=N;T.fin=N;if(def.open){T.i1=E0-st;T.i0=S0-st;T.fin=U0}T.BR=rot(BR);
+  T.vis=i=>!def.open||(i=wrap(i),i<=T.i1||i>=N+T.i0);T.air=!!def.jumps||!!def.air;
+  // what the road is made of, sample by sample, and how loose that is
+  if(def.zones||def.base){const b=ROAD_I[def.base||'tarmac'],U=T.SU=new Uint8Array(N).fill(b),M=T.fin===N?N:T.fin;T.ZN=[];for(const[a,e,k]of def.zones||[]){const p=Math.round(a*M),q=Math.round(e*M);for(let i=p;i<q;i++)U[wrap(i)]=ROAD_I[k]}if(def.open){for(let i=T.fin;i<N;i++)U[i]=i<=T.i1+4?U[T.fin-1]:U[0]}
+    const soft=f=>{const A=new Float32Array(N);for(let i=0;i<N;i++)A[i]=f(ROADS[U[i]]);for(let p=0;p<3;p++){const B=A.slice();for(let i=0;i<N;i++)A[i]=(B[wrap(i-1)]+2*B[i]+B[wrap(i+1)])/4}return A};T.LS=soft(r=>r.L);T.DR=soft(r=>r.dr);T.RO=soft(r=>r.ro);
+    for(let i=T.i0;i<T.i1;){let j=i;while(j<T.i1&&U[wrap(j)]===U[wrap(i)])j++;T.ZN.push([i,j,U[wrap(i)]]);i=j}}
+  let mnx=1e9,mxx=-1e9,mnz=1e9,mxz=-1e9; for(let i=0;i<N;i++){if(hid&&hid(i))continue;mnx=Math.min(mnx,X[i]);mxx=Math.max(mxx,X[i]);mnz=Math.min(mnz,Z[i]);mxz=Math.max(mxz,Z[i]);} T.box=[mnx,mxx,mnz,mxz];
   return T;
 }
 // Nearest sample search around a hint. Writes i, f (fraction), s, d, and road height.

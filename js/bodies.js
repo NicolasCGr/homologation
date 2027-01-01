@@ -99,4 +99,4 @@ export const BODIES=[
 ];
 export const BODY=Object.fromEntries(BODIES.map(b=>[b.id,b]));
 // which concept car is quickest where, measured by lapping all of them on every track with the parts they come with
-export const SUITS={harbor:'mobula',kestrel:'mobula',clover:'syzygy',willow:'mobula',mesa:'mobula',amber:'syzygy',neon:'lacuna',maple:'mobula',salina:'scalene',pine:'syzygy',acacia:'mobula',bowl:'scalene',porto:'aphelion',iron:'aphelion',frost:'lacuna',serpent:'syzygy',storm:'parhelion',alp:'lacuna',halogen:'scalene',ember:'syzygy',blossom:'lacuna',monsoon:'parhelion',aurora:'lacuna',crown:'mobula',blackwood:'mobula'};
+export const SUITS={harbor:'mobula',kestrel:'mobula',clover:'lacuna',willow:'mobula',mesa:'mobula',amber:'syzygy',neon:'lacuna',maple:'mobula',salina:'scalene',pine:'lacuna',acacia:'mobula',bowl:'scalene',porto:'aphelion',iron:'aphelion',frost:'lacuna',serpent:'lacuna',storm:'parhelion',alp:'lacuna',halogen:'scalene',ember:'lacuna',blossom:'lacuna',monsoon:'parhelion',aurora:'lacuna',crown:'mobula',blackwood:'mobula'};

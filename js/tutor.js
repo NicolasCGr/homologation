@@ -10,13 +10,13 @@ const STEPS=[
  {at:'.view',cat:'cars',side:'in',h:'This is your workshop',t:'Your car stands in the middle. Drag to look around it. Click the hood or a door and it opens.'},
  {at:'.dock.l',side:'r',h:'Everything you can change',t:'The whole car, from the engine to the paint. Each group opens up into its parts.'},
  {at:'.dock.r .sc',cat:'engine',side:'l',h:'Choosing a part',t:'Click a card to open it. It shows the price and what would change on your car: green is better, red is worse.'},
- {at:'.cash',side:'b',h:'Your money',t:'Races, drift events, challenges and lessons all pay. Parts you have bought stay yours, even when you take them off.'},
+ {at:'.cash',side:'b',h:'Your money',t:'Races, drift events and lessons all pay. Parts you have bought stay yours, even when you take them off.'},
  {at:'.view .vt .tabs',side:'b',h:'Three ways to look',t:'Interior puts you in the driver\'s seat. Body off shows the engine, gearbox and brakes at work.'},
  {at:'.foot',side:'t',h:'What it adds up to',t:'Power, weight, 0 to 60 and grip. Watch these numbers while you try parts.'},
  {at:'.done',cat:'engine',side:'t',h:'When you are finished',t:'Press Done. It closes the shop and asks where you want to drive.'},
  {at:'.bar [data-v=race]',side:'b',h:'Race',t:'25 tracks in five championships. Three top three finishes open the next championship.'},
  {at:'.bar [data-v=drift]',side:'b',h:'Drift',t:'Slide through the bends for marks out of 100. You can borrow a car, so you can start right away.'},
- {at:'.bar [data-v=chal]',side:'b',h:'Challenges',t:'24 single tasks, like one lap in under two minutes. The car is waiting for you there.'},
+ {at:'.bar [data-v=rec]',side:'b',h:'World Records',t:'Ten wild roads over ice, sand and water. Everybody drives the same car there, and the best times are on a live list.'},
  {at:'.bar [data-v=learn]',side:'b',h:'Academy',t:'A coach teaches you to brake, corner and drift. Short lessons on car parts pay too. The best place to start if you are new.'},
  {at:'.bar [data-v=lab]',side:'b',h:'Test Lab',t:'Build any car for free, let the computer drive it, and compare lap times before you spend money.'},
  {at:'.bar [data-a=settings]',side:'b',h:'Settings',t:'Brake help, picture quality, sounds, camera and crash damage. The button next to it starts this tour again.'}];
@@ -42,7 +42,7 @@ export const Out={
   godrive(){ const S=this.S,c=this.cfg,B=BODY[c.body],mny=n=>'$'+Math.round(n).toLocaleString('en-US');if(!c.engine||!c.trans){this.cat=c.engine?'trans':'engine';this.sel=null;this.render();this.toast(c.engine?'It needs a gearbox before it can drive.':'It needs an engine before it can drive.');return}
     if(wrecked(c.dmg)){this.cat='cars';this.render();this.toast('This car is wrecked. Repair it first.');return}
     const [t,open]=next(S),row=(a,v,h,p)=>`<button data-a="${a}" data-v="${v}"><b>${h}</b><span>${p}</span></button>`;
-    this.modal(`<h1>Where to?</h1><p class="lead">The ${B.name} is ready.</p><div class="where">${row('goprac',t.id,'Practice alone','The same track without rivals, to learn its bends')}${row('totab','race','Choose another track',`${open.length} of ${TRACKS.length} are open`)}${row('totab','drift','Drift','Slide for points, in your car or a borrowed one')}${row('totab','chal','Challenges','Single tasks with a car provided')}${row('totab','learn','Academy','Lessons in braking, cornering and drifting')}${row('totab','lab','Test Lab','Try parts for free and compare lap times')}</div>`,`<button class="go" data-a="gorace" data-v="${t.id}"><span>Race at ${t.name}</span><b>${mny(t.purse)} to win</b></button><div class="sub"><button data-a="close">Back to the shop</button></div>`,'Where to drive') },
+    this.modal(`<h1>Where to?</h1><p class="lead">The ${B.name} is ready.</p><div class="where">${row('goprac',t.id,'Practice alone','The same track without rivals, to learn its bends')}${row('totab','race','Choose another track',`${open.length} of ${TRACKS.length} are open`)}${row('totab','drift','Drift','Slide for points, in your car or a borrowed one')}${row('totab','rec','World Records','Ten wild roads, a car for each, and a list of the best times')}${row('totab','learn','Academy','Lessons in braking, cornering and drifting')}${row('totab','lab','Test Lab','Try parts for free and compare lap times')}</div>`,`<button class="go" data-a="gorace" data-v="${t.id}"><span>Race at ${t.name}</span><b>${mny(t.purse)} to win</b></button><div class="sub"><button data-a="close">Back to the shop</button></div>`,'Where to drive') },
 };
 // ---- the first drives: each of these is said once, at the moment it helps ----
 const SAY=[

@@ -1,5 +1,5 @@
 // Player car dynamics: a two-axle model with load transfer, tire slip, gearbox, boost lag, brake heat and downforce.
-import {G,RHO,HP,SIDEG,torqueAt,psiAt,muAxle,lateral,onSurface} from './perf.js';
+import {G,RHO,HP,SIDEG,torqueAt,psiAt,muAxle,lateral,onSurface,gripMap} from './perf.js';
 import {locate} from './track.js';
 import {slideStep,slideChar,initSlide,bend} from './slide.js';
 const clamp=(x,a,b)=>x<a?a:x>b?b:x, ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
@@ -10,6 +10,8 @@ const RAD=Math.PI/180;
 export const SIDE=SIDEG,TRAIL=.86,KEY={more:1.25,plus:.16,calm:.85,look:.8,edge:3,rel:5,rel0:8.5,use:.4,weak:.5,damp:14};
 export const ESC={see:.5,edge:1.3,a:.90,b:1.02,cut:5,brk:2.2,max:.8};
 export const BRK={bite:1.08};
+// On gravel, snow and sand a car goes round the bend a little sideways: b always, t more on the gas, br more on the brakes, h a lot with the handbrake. k: how fast it gets there
+export const LOOSE={k:2.6,b:.07,t:.10,br:.07,h:.42};
 // a car without a scratch
 const FINE={aF:1,aR:1,gf:1,gr:1,lockK:1,respK:1,pull:0,brkK:1,pow:1,coolK:1,drag:0,box:1,miss:0};
 export const GROUND={gravel:{mu:.62,dr:1.2},ice:{mu:.30,dr:.6},grass:{mu:.52,dr:1.6},sand:{mu:.50,dr:2.6},snow:{mu:.40,dr:1.8},ash:{mu:.50,dr:2.4},concrete:{mu:.92,dr:.1},asphalt:{mu:.98,dr:0},cobble:{mu:.84,dr:.2},salt:{mu:.76,dr:.6}};
@@ -23,15 +25,17 @@ export class Vehicle{
     const s=this.s,T=this.T,o=this.opt,L=s.wb,a=L*(1-s.front),b=L*s.front; this.time+=dt;
     const lc=this.loc,u=this.u,au=Math.abs(u);
     // --- surface ---
-    const hw=T.hw,ad=Math.abs(lc.d); let g=1,dr=0; this.kerb=0;
-    const offness=T.def.theme==='pad'?0:ss(hw+.3,hw+1.6,ad); if(offness>0){ g=1+(this.ground.mu-1)*offness; dr=this.ground.dr*offness; }
+    const hw=T.hw,ad=Math.abs(lc.d); let g=1,dr=0,ls=0; this.kerb=0;
+    // tracks made of more than one thing: what is under the car right now
+    if(this.gk){const i=lc.i,j=T.wrap(i+1),f=lc.f,A=this.gk;g=A[i]+(A[j]-A[i])*f;ls=T.LS[i]+(T.LS[j]-T.LS[i])*f;dr=T.DR[i]+(T.DR[j]-T.DR[i])*f;this.su=T.SU[i];if(this.su===8)dr+=u*u*.0045}
+    const offness=T.def.theme==='pad'?0:ss(hw+.3,hw+1.6,ad); if(offness>0){ g+=(Math.min(this.ground.mu,g*.94)-g)*offness; dr=Math.max(dr,this.ground.dr*offness);if(this.gk)ls=Math.max(ls,.8*offness) }this.ls=ls;
     if(ad>hw-.5&&ad<hw+1&&Math.abs(lc.k)>.004) this.kerb=1; this.off=offness;
     if(offness>.6&&u>5) this.offT+=dt;
-    const wet=offness>.5?0:this.wet;
+    const wet=offness>.5?0:this.wet,tc=this.h>0?1-ss(.02,.16,this.h):1; // tc: how much of the car stands on its wheels
     // --- loads: braking leans the car on its front tires, that is why it turns in better on the brakes ---
     const cs=Math.sin(this.psi)*lc.tx+Math.cos(this.psi)*lc.tz,dm=this.dm||FINE;
     const D=.5*RHO*u*u,loadK=clamp(1+u*u*lc.kv/G+u*u*lc.k*Math.sin(lc.bank)/G,.3,2.3),tr=s.mass*this.ax*s.h/L;
-    const Ff=Math.max(150,s.mass*G*s.front*loadK+(D*s.clF+s.fF)*dm.aF-tr),Fr=Math.max(150,s.mass*G*(1-s.front)*loadK+(D*s.clR+s.fR)*dm.aR+tr);
+    const Ff=Math.max(150,(s.mass*G*s.front*loadK+(D*s.clF+s.fF)*dm.aF-tr)*tc),Fr=Math.max(150,(s.mass*G*(1-s.front)*loadK+(D*s.clR+s.fR)*dm.aR+tr)*tc);
     const bump=(this.kerb&&!s.bump?.95:1),mf=muAxle(s,Ff,1,wet)*g*bump*(1+.05*s.bal)*dm.gf,mr=muAxle(s,Fr,0,wet)*g*bump*(1-.05*s.bal)*dm.gr;
     const lean=tr>0?0:-tr*.60,Cf=mf*(Ff-lean*.5)*SIDE,Cr=mr*(Fr+lean)*SIDE,FxFm=mf*Ff*1.12,FxRm=mr*Fr*1.12; // the most each axle can hold, sideways and lengthways
     const aCap=Math.max(1.2,Math.min(Cf/s.front,Cr/(1-s.front)*.97)/s.mass);this.aCap=aCap;
@@ -107,8 +111,8 @@ export class Vehicle{
     if(inp.hb&&au>2){ xr=-Math.sign(u)*FxRm*.62;capR*=.42;this.lockR=1 } else this.lockR=0;
     const uF=Math.min(1,Math.abs(xf)/(xf*u<0?FxFm*BK:FxFm)),uR=Math.min(1,Math.abs(xr)/(xr*u<0?FxRm*BK:FxRm)),eF=Math.sqrt(Math.max(.06,1-uF*uF)),eR=Math.sqrt(Math.max(.06,1-uR*uR));
     // --- the wheel: which slip angle gives the push this bend needs, plus what it takes to swing the nose round ---
-    const pk=s.pk*(wet?1.25:1)*(g<.8?1.5:1),pkR=pk*.80,den=Math.max(2.2,au);
-    const ayD=q*Math.min(aCap*Math.min(eF,eR*1.02),u*u*kLock),rd=ayD/Math.max(4,au)*Math.sign(u||1);
+    const pk=s.pk*(wet?1.25:1)*(this.gk?1+.9*ls:g<.8?1.5:1),pkR=pk*.80,den=Math.max(2.2,au);
+    const ayD=q*Math.min(aCap*Math.min(eF,eR*1.02),u*u*kLock),rd=ayD/Math.max(4,au)*Math.sign(u||1)+(ls>.02&&u>5?LOOSE.k*ls*(this.v/au+q*ls*((LOOSE.b+LOOSE.t*this.thr+LOOSE.br*this.brk)*(.3+.7*(this.bendy??1))+(inp.hb?LOOSE.h:0)))*ss(5,10,u)*(1-.35*ss(22,48,u))*tc:0); // on loose ground the tail hangs out, on purpose
     const kr=(o.esc?7.5:5.5)*s.turn*s.resp**.5,need=(s.mass*ayD*s.front+s.Iz*kr*(rd-this.r)/L)/Math.max(200,Cf*eF*capF),y=clamp(need,-.985,.985);
     let ds=Math.atan2(this.v+a*this.r,den)+pk*Math.tan(Math.asin(y)/1.5)/1.732;
     { const k=ss(3,8,au);ds=q*Math.min(lock,Math.atan(kMax*L)*1.05)*(1-k)+ds*k } // walking pace: just turn the wheel
@@ -120,13 +124,13 @@ export class Vehicle{
     this.drift=ar/pkR;this.work=Math.min(1,Math.hypot(Math.max(uF,uR),shape(Math.abs(af/pk)))); // how close the tires are to their limit
     const cd=Math.cos(this.steer),sd=Math.sin(this.steer);
     const cda=(s.cda+dm.drag-(this.brk<.05&&this.thr>.8&&ayU<.3?s.drs:0))*(1-(this.draft||0)*.38);
-    const gx=-G*lc.slope*cs, gb=G*Math.sin(lc.bank)*cs;
-    const Fx=xf*cd-yf*sd+xr-Math.sign(u)*(.5*RHO*cda*u*u+s.mass*(.12+dr*Math.min(1,au/4)))*Math.min(1,au*2);
+    const gx=-G*lc.slope*cs*tc, gb=G*Math.sin(lc.bank)*cs*tc;
+    const Fx=xf*cd-yf*sd+xr-Math.sign(u)*(.5*RHO*cda*u*u+s.mass*(.12+dr*Math.min(1,au/4))*tc)*Math.min(1,au*2);
     const Fy=yf*cd+xf*sd+yr;
     let ax=Fx/s.mass+gx, ay=Fy/s.mass+gb;
     // --- turning ---
     let M=a*(yf*cd+xf*sd)-b*yr;
-    M+=s.Iz*(o.esc?2.4+5*this.trail+KEY.damp*ss(12,40,au):.6)*(rd-this.r)-s.Iz*this.r*.12; // on the brakes the car swings in: the light tail helps it round
+    M+=s.Iz*(o.esc?2.4+5*this.trail+KEY.damp*ss(12,40,au)*(1-.55*ls):.6)*(rd-this.r)*tc-s.Iz*this.r*.12; // on the brakes the car swings in: the light tail helps it round
     { const ex=clamp(Math.abs(ar)/pkR-(o.esc?1.0:1.35),0,1.6); if(u>5&&!this.lockR) M+=s.Iz*Math.sign(ar)*ex*(o.esc?4.2:2.0); }
     this.u+=(ax+this.v*this.r)*dt; this.v+=(ay-this.u*this.r)*dt; this.r+=M/s.Iz*dt;
     if(!thr&&!this.rev&&Math.abs(this.u)<.25){this.u=0} if(inp.hold){this.u=0;this.v=0;this.r=0}
@@ -146,7 +150,7 @@ export class Vehicle{
   help(l){this.opt.dh=l;this.aid=[0,.55,.8][l]??0}
   constructor(spec,T,opt={}){
     spec=onSurface(spec,T.def);this.s=spec;this.T=T;this.opt={tcs:1,abs:1,esc:1,auto:1,drift:0,...opt};this.loose=T.def.surf?1:0;this.ch=slideChar(spec);this.w=0;this.trg=0;
-    this.wet=T.def.wet||0;this.ground=GROUND[opt.ground||'grass']||GROUND.grass;
+    this.wet=T.def.wet||0;this.gk=opt.drift?null:gripMap(spec,T);this.su=T.SU?T.SU[0]:0;this.ls=0;this.ground=GROUND[opt.ground||'grass']||GROUND.grass;
     this.help(opt.dh??2);
     this.loc={i:0,full:1};this.reset(0,0);
     this.crashes=0;this.hits=0;this.offT=0;this.dist=0;this.vtop=0;this.time=0;this.nos=spec.nosSec;this.temp=.55;this.bt=.15;
@@ -156,7 +160,7 @@ export class Vehicle{
     const T=this.T; i=T.wrap(i); this.x=T.X[i]+T.TZ[i]*d;this.z=T.Z[i]-T.TX[i]*d;this.psi=Math.atan2(T.TX[i],T.TZ[i]);
     this.u=v;this.v=0;this.r=0;this.gear=0;this.rpm=this.s.idle;this.boost=0;this.steer=0;this.shiftT=0;this.ax=0;this.ay=0;
     this.thr=0;this.brk=0;this.spinF=0;this.spinR=0;this.slip=0;this.roll=0;this.pitch=0;this.heave=0;this.wa=0;this.kerb=0;this.off=0;this.wallT=0;this.lockR=0;this.rev=0;
-    this.w=0;this.trg=0;this.lift=0;this.revT=0;this.steerN=0;this.sd=0;this.catch=0;this.nt=0;this.hk=0;this.pw=0;this.S=null;this.axb=0;this.ayb=0;this.kerb=0;this.how='';this.loc.i=i;this.loc.full=1;locate(T,this.x,this.z,this.loc);this.y=this.loc.y;
+    this.w=0;this.trg=0;this.lift=0;this.revT=0;this.steerN=0;this.sd=0;this.catch=0;this.nt=0;this.hk=0;this.pw=0;this.S=null;this.axb=0;this.ayb=0;this.kerb=0;this.h=0;this.hv=0;this.airT=0;this.sus=0;this.susV=0;this.how='';this.loc.i=i;this.loc.full=0;/* near i, and nowhere else: another part of the road may pass right over or under this one */locate(T,this.x,this.z,this.loc);this.y=this.loc.y;this.sl=this.loc.slope;
     if(v>1&&this.s.Fg){ this.gear=this.s.Fg[clamp(v|0,0,149)]||0; }
   }
   get speed(){return Math.hypot(this.u,this.v)}
@@ -171,7 +175,12 @@ export class Vehicle{
     this.psi+=this.r*dt; const sp=Math.sin(this.psi),cp=Math.cos(this.psi);
     this.x+=(sp*this.u+cp*this.v)*dt; this.z+=(cp*this.u-sp*this.v)*dt; this.dist+=au*dt; if(this.u>this.vtop)this.vtop=this.u;
     this.wa+=this.u/s.r*dt; if(this.spinR>.1||this.spinF>.1) this.wx=(this.wx||0)+spin*40*dt;
-    locate(T,this.x,this.z,lc); this.y=lc.y;
+    locate(T,this.x,this.z,lc);
+    // --- over a crest: when the road falls away faster than the car can, it flies ---
+    if(T.air){ const a=-G-this.u*this.u*lc.kv;if(this.h>0||a>0){this.hv+=a*dt;this.h+=this.hv*dt;this.airT+=dt;if(this.h<=0){const vi=-this.hv;if(vi>.7)this.ev.push(['land',vi,this.airT]);this.susV-=Math.min(2.2,vi*.34);this.u*=1-clamp(vi*.006,0,.06);this.h=0;this.hv=0;this.airT=0}}
+      const fly=this.h>.05;this.sl+=((fly?lc.slope+this.hv/Math.max(8,this.u):lc.slope)-this.sl)*Math.min(1,dt*(fly?1.6:16)) }else this.sl=lc.slope;
+    this.susV+=(-190*this.sus-12*this.susV)*dt;this.sus=clamp(this.sus+this.susV*dt,-.075,.06);
+    this.y=lc.y+Math.max(0,this.h-.07);
     // --- walls ---
     this.wallT-=dt; const side=lc.d>0?1:-1, wd=side>0?lc.wl:lc.wr; const c2=Math.sin(this.psi)*lc.tx+Math.cos(this.psi)*lc.tz,s2=Math.sqrt(Math.max(0,1-c2*c2));
     const ext=s2*s.B.g.L*.46+Math.abs(c2)*s.B.g.W*.5+.12; const pen=Math.abs(lc.d)-(wd-ext);
@@ -182,7 +191,7 @@ export class Vehicle{
         this.ev.push(['wall',vn,side,side*(lc.tz*Math.cos(this.psi)+lc.tx*Math.sin(this.psi)),side*(lc.tz*Math.sin(this.psi)-lc.tx*Math.cos(this.psi))]); if(vn>2.6&&this.wallT<=0){this.crashes++;this.hits+=vn;this.wallT=1.2} } }
     // --- body motion for the eyes ---
     const k=Math.min(1,dt*7*s.resp); this.roll+=(clamp(this.ay*.0052*(.35+s.roll),-.09,.09)-this.roll)*k; this.pitch+=(clamp(-this.ax*.0036*(.4+s.roll*.8),-.05,.05)-this.pitch)*k;
-    const rough=(this.kerb?.012:0)+offness*.03; this.heave+=((rough?(Math.sin(this.dist*2.4)+Math.sin(this.dist*5.1))*.5*rough*Math.min(1,au/12):0)-this.heave)*Math.min(1,dt*30);
+    const rough=(this.kerb?.012:0)+offness*.03+(T.RO&&!this.h?T.RO[lc.i]*.026:0); this.heave+=((rough?(Math.sin(this.dist*2.4)+Math.sin(this.dist*5.1))*.5*rough*Math.min(1,au/12):0)+this.sus+Math.min(.07,this.h)-this.heave)*Math.min(1,dt*30);
   }
 }
 Vehicle.prototype.bend=function(V){return bend(this,V)};

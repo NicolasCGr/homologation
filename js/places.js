@@ -102,4 +102,5 @@ export function hull(L,B,D,o={}){ const n=14,m=9,p=[],ix=[];for(let i=0;i<=n;i++
 /** an upright flag or awning cloth that moves in the wind (uv.x grows away from the pole) */
 export const clothMat=(X,o)=>X.MS({side:THREE.DoubleSide,roughness:.85,...o},{key:'cloth'+(o.map?1:0),vpars:'uniform float uT;\n',move:'{float w_=uv.x*uv.x,a_=uT*7.+position.x*1.7+position.z*1.3-uv.x*5.;transformed.z+=sin(a_)*.16*w_;transformed.x+=cos(a_*.9)*.16*w_;transformed.y+=sin(a_*.7)*.05*w_;}'});
 import {PLACES} from './scenes.js';
-export function dress(X){ const f=PLACES[X.K.place];if(f)try{f(X)}catch(e){console.error('place',X.K.place,e)} }
+import {WPLACES,roadworks} from './wild.js';
+export function dress(X){ try{roadworks(X)}catch(e){console.error('roadworks',e)}const f=PLACES[X.K.place]||WPLACES[X.K.place];if(f)try{f(X)}catch(e){console.error('place',X.K.place,e)} }
